@@ -129,7 +129,7 @@
 // };
 
 // export default App;
-
+//new changes
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Landing from "./pages/Landing";
 import Home from "./pages/Home";
