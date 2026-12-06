@@ -2,10 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 const NAV_LINKS = [
-    { href: "#features", label: "What you get" },
-    { href: "#workflow", label: "How it works" },
-    { href: "#repos", label: "Repos" },
-    { href: "#collaborate", label: "Collaborate" }
+    { href: "#features", label: "Features" },
+    { href: "#permissions", label: "Permissions" },
+    { href: "#cli", label: "Command line" }
 ];
 
 const Navbar = () => {
@@ -41,9 +40,6 @@ const Navbar = () => {
                     <Link to="/login" className="ch-nav-signin">Sign in</Link>
                     <Link to="/signup" className="ch-nav-cta">
                         Get started
-                        <svg viewBox="0 0 16 16" fill="none" width="12" height="12" aria-hidden="true">
-                            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
                     </Link>
                     <button
                         type="button"
