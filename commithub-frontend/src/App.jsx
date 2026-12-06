@@ -1,23 +1,25 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Landing from "./pages/Landing";
-import Home from "./pages/Home";
 import AuthPage from "./pages/AuthPage";
-import Dashboard from "./pages/Dashboard";
-import Repositories from "./pages/Repositories";
-import Issues from "./pages/Issues";
-import PullRequests from "./pages/PullRequests";
-import Activity from "./pages/Activity";
-import Notifications from "./pages/Notifications";
-import Settings from "./pages/Settings";
 import ProtectedRoute from "./routes/ProtectedRoute";
-import CreateRepoModal from "./components/repo/CreateRepoModal";
-import RepositoryPage from "./pages/RepositoryPage";
-import IssuePage from "./pages/IssuePage";
-import SearchResults from "./pages/SearchResults";
-import ProfilePage from "./pages/ProfilePage";
-import OrganizationPage from "./pages/OrganizationPage";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { useAuth } from "./context/AuthContext";
+
+const Home = lazy(() => import("./pages/Home"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Repositories = lazy(() => import("./pages/Repositories"));
+const Issues = lazy(() => import("./pages/Issues"));
+const PullRequests = lazy(() => import("./pages/PullRequests"));
+const Activity = lazy(() => import("./pages/Activity"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const Settings = lazy(() => import("./pages/Settings"));
+const CreateRepoModal = lazy(() => import("./components/repo/CreateRepoModal"));
+const RepositoryPage = lazy(() => import("./pages/RepositoryPage"));
+const IssuePage = lazy(() => import("./pages/IssuePage"));
+const SearchResults = lazy(() => import("./pages/SearchResults"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const OrganizationPage = lazy(() => import("./pages/OrganizationPage"));
 
 const HomeGate = () => {
     const { user, loading } = useAuth();
@@ -37,6 +39,13 @@ const App = () => {
     return (
         <ErrorBoundary>
             <BrowserRouter basename="/CommitHub">
+                <Suspense
+                    fallback={
+                        <div className="shared-loading">
+                            <p>Loading...</p>
+                        </div>
+                    }
+                >
                 <Routes>
                     <Route path="/" element={<HomeGate />} />
                     <Route path="/login" element={<AuthPage />} />
@@ -285,6 +294,7 @@ const App = () => {
                         }
                     />
                 </Routes>
+                </Suspense>
             </BrowserRouter>
         </ErrorBoundary>
     );
