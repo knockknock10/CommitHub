@@ -19,13 +19,13 @@ const Navbar = () => {
                     <a href="#collaborate" className="ch-nav-link">Collaborate</a>
                 </nav>
                 <div className="ch-nav-right">
-                    <a href="/login" className="ch-nav-signin">Sign in</a>
-                    <a href="/signup" className="ch-nav-cta">
+                    <Link to="/login" className="ch-nav-signin">Sign in</Link>
+                    <Link to="/signup" className="ch-nav-cta">
                         Get started
                         <svg viewBox="0 0 16 16" fill="none" width="12" height="12" aria-hidden="true">
                             <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
-                    </a>
+                    </Link>
                 </div>
             </div>
         </header>

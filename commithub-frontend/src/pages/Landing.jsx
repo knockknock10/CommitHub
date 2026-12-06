@@ -4,7 +4,6 @@ import Features from "../components/landing/Features";
 import Workflow from "../components/landing/Workflow";
 import RepoPreview from "../components/landing/RepoPreview";
 import Collaborate from "../components/landing/Collaborate";
-import Trust from "../components/landing/Trust";
 import CTA from "../components/landing/CTA";
 import Footer from "../components/landing/Footer";
 
@@ -17,7 +16,6 @@ const Landing = () => {
             <Workflow />
             <RepoPreview />
             <Collaborate />
-            <Trust />
             <CTA />
             <Footer />
         </div>
