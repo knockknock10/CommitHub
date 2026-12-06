@@ -1492,14 +1492,28 @@
     .ch-cta-actions { flex-direction: column; align-items: center; }
     .ch-cta-primary-btn, .ch-cta-ghost-btn { width: 100%; justify-content: center; }
     .ch-footer-nav { grid-template-columns: 1fr 1fr; }
-    .ch-nav-links { display: none; }
+    .ch-nav-toggle { display: inline-flex; }
+    .ch-nav-links {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: 8px 16px 12px;
+        background: var(--bg, #0d1117);
+        border-bottom: 1px solid rgba(48, 54, 63, 0.9);
+    }
+    .ch-nav-links-open { display: flex; }
+    .ch-nav-links .ch-nav-link { padding: 12px 0; font-size: 15px; }
 }
 
 @media (max-width: 480px) {
     .ch-footer-nav { grid-template-columns: 1fr; }
     .ch-trust-logo { font-size: 11px; }
     .ch-hero-chips { display: none; }
-    .ch-nav-right .ch-nav-signin { display: none; }
 }
 
 /* Hero brand subtle float */
@@ -1532,3 +1546,21 @@
     color: #58a6ff;
     text-shadow: 0 0 20px rgba(88, 166, 255, 0.3);
 }
+
+/* Mobile menu toggle (hidden on desktop) */
+.ch-nav-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: 4px;
+    padding: 0;
+    color: var(--text-2);
+    background: transparent;
+    border: 1px solid rgba(48, 54, 63, 0.9);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.ch-nav-toggle:hover { color: #fff; }

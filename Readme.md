@@ -2,6 +2,8 @@
 
 CommitHub is a full-stack, GitHub-like collaboration platform built with the MERN stack (MongoDB, Express, React, Node.js). It implements real version-control workflows — repositories, branches, commits, pull requests, code reviews, merge conflict resolution, and branch protection — wrapped in production-grade engineering: JWT authentication, role-based authorization, real-time collaboration over WebSockets, global search, notifications, organizations and teams, and 500+ integration tests.
 
+**Live demo:** https://knockknock10.github.io/CommitHub/ — the API runs on a free Render instance, so the first request after idle can take ~30 s while it wakes up.
+
 This is not a simple CRUD demo. It is a deliberately engineered system that demonstrates how a real code-hosting product works under the hood.
 
 ## What Problem It Solves
@@ -129,7 +131,7 @@ Software teams need a platform to host code and collaborate on changes — pull 
 - **Framework**: Node.js native test runner (`node --test`) with `node:assert/strict`.
 - **Type**: HTTP integration tests against the real Express app and a real MongoDB.
 - **Isolation**: each test file uses its own database (e.g., `commithub_auth_test`), plus a temp `REPO_STORAGE_ROOT`.
-- **Coverage**: 19 suites (557 tests) covering auth, health, users, repositories, files, branches, commits, PRs, reviews, conflicts, merges, tags, releases, branch protection, search, notifications, activity, collaborators, forks, contract, and performance regressions.
+- **Coverage**: 22 suites (600+ tests) covering auth, health, users, repositories, files, branches, commits, PRs, reviews, conflicts, merges, tags, releases, branch protection, search, notifications, activity, collaborators, forks, contract, and performance regressions.
 
 Run tests:
 
@@ -140,7 +142,7 @@ MONGO_URI=mongodb://admin:password@localhost:27017/commithub?authSource=admin np
 
 ## Performance
 
-- **Database**: compound indexes on hot paths — `{owner, upstreamRepository, createdAt}`, `{repository, number}`, `{recipient, createdAt}`, `{repository, createdAt}`, and more (see `04_Database_Design.md`).
+- **Database**: compound indexes on hot paths — `{owner, upstreamRepository, createdAt}`, `{repository, number}`, `{recipient, createdAt}`, `{repository, createdAt}`, and more.
 - **N+1 prevention**: batched permission checks and `.lean()` where serialization is not needed.
 - **Pagination**: enforced limits (max 100) on search/list endpoints.
 - **Real-time**: room-based emission scoped to users, repositories, and PRs — no broadcast storms.
@@ -250,83 +252,24 @@ npm run dev        # or: npm start
 ### Frontend Setup
 
 ```bash
-npm run dev
+cd commithub-frontend
+npm install
+npm run dev        # http://localhost:5173/CommitHub/
 ```
 
 ---
 
-# Environment Variables
+# S3 Remotes (CLI)
 
-Create a `.env` file inside the backend directory.
-
-```env
-PORT=5000
-
-MONGO_URI=your_mongodb_connection
-
-JWT_SECRET=your_jwt_secret
-
-AWS_ACCESS_KEY_ID=your_aws_access_key
-
-AWS_SECRET_ACCESS_KEY=your_aws_secret_key
-
-AWS_REGION=your_region
-
-AWS_BUCKET_NAME=your_s3_bucket_name
-```
+Repository content is stored on the local filesystem by the API. The `ch` CLI can additionally push to and pull from an S3 bucket as a remote (`ch remote add origin s3://<bucket>/<prefix>`). This needs `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET` in `backend/.env`; none of them are required to run the API or the tests.
 
 ---
 
-# AWS S3 Workflow
+# Status
 
-CommitHub uses AWS S3 for storing uploaded files and assets.
+Implemented and covered by integration tests: authentication, repositories and file browsing, branches and commits, pull requests with reviews, inline review comments, conflict resolution and merge, branch protection, collaborators, organisations and teams, issues and comments, notifications, activity feeds, search, real-time updates and the `ch` CLI.
 
-### Flow
-
-1. User uploads a file
-2. Backend processes the upload
-3. File is stored in AWS S3
-4. S3 returns the file URL
-5. URL is saved in the database
-6. Frontend accesses the stored asset
-
----
-
-# Current Progress
-
-## Completed
-
-- Authentication pages
-- Backend setup
-- MongoDB integration
-- AWS S3 integration
-- API structure
-- Responsive UI
-- Pull request merge frontend (live merge status, conflict display, owner-gated merge button, merged metadata)
-- Pull request conflict resolution (base/source/target conflict detail with regions, keep-source/keep-target/custom strategies, resolution committed to the source branch as a merge commit, stale-resolution rejection, BASE/SOURCE/TARGET resolver UI)
-- Pull request reviews and branch protection (commit-tied approvals with stale-review dismissal, required distinct-approver counts, changes-requested blocking, server-enforced merge eligibility with structured block reasons, owner-only protection settings)
-- Code review comments and review threads (file/line-level inline comments, threaded conversations, thread resolution, commit-based outdated detection, notifications, 30 integration tests)
-- CI status checks (commit status lifecycle, webhook-based CI provider integration)
-- External CI status integration (provider registration, HMAC webhook verification, status mapping)
-
----
-
-## In Progress
-
-- Repository workflow system
-- Collaboration features
-- Dashboard pages
-- User profile management
-
----
-
-## Planned Features
-
-- Notifications
-- Organization support
-- Activity tracking
-- Real-time collaboration
-- CI/CD integrations
+Not implemented: a CI/CD pipeline engine or external CI webhooks, discussions, repository import from other hosts, and issue labels beyond a single label field. See "Known Limitations" below.
 
 ---
 
@@ -388,28 +331,23 @@ CommitHub/
 │       ├── styles/        # CSS
 │       ├── App.jsx        # Routing
 │       └── main.jsx       # Entry (ErrorBoundary, Providers)
-├── docs/                  # Architecture, API, DB, interview preparation
 ├── docker-compose.yml     # Mongo 7 for local development
 └── package.json
 ```
 
-## Documentation
+## Where to Look in the Code
 
-See `docs/` for detailed documentation:
-
-| Document                      | Description                                                |
-| ----------------------------- | ---------------------------------------------------------- |
-| `00_Project_Overview.md`      | High-level project summary and demo flow                   |
-| `01_System_Architecture.md`   | System architecture, request/auth/PR/real-time flows       |
-| `02_Backend_Architecture.md`  | Backend layers, middleware, services, VCS engine           |
-| `03_Frontend_Architecture.md` | React structure, contexts, hooks, API layer                |
-| `04_Database_Design.md`       | All 17 schemas, relationships, indexes, queries            |
-| `05_API_Documentation.md`     | Full REST API reference                                    |
-| `01_System_Design/`           | Per-feature design documents (24 files)                    |
-| `07_Interview_Notes/`         | Interview prep: auth, security, performance, system design |
-| `08_Mistakes_and_Lessons.md`  | Retrospective from the full build                          |
-| `09_Future_Improvements.md`   | Realistic roadmap                                          |
-| `10_Project_Walkthrough.md`   | End-to-end technical walkthrough                           |
+| Path                                     | What it contains                                              |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `backend/routes`, `backend/controllers`  | REST API: routing and request handling                        |
+| `backend/services`, `backend/utils`      | Permission checks, notifications, VCS and merge logic         |
+| `backend/models`                         | Mongoose schemas (17 models) and indexes                      |
+| `backend/realtime`                       | Socket.IO server, rooms and event types                       |
+| `backend/cli`                            | The `ch` command line tool                                    |
+| `backend/tests`                          | Integration tests (22 suites)                                 |
+| `commithub-frontend/src/pages`           | Route-level screens                                           |
+| `commithub-frontend/src/components`      | Reusable UI, grouped by feature                               |
+| `commithub-frontend/src/api`             | Typed-by-convention API client layer over Axios               |
 
 ## API Overview
 
@@ -443,7 +381,7 @@ Base URL: `/api` (all endpoints require `Authorization: Bearer <token>` except h
 
 ## Known Limitations
 
-Honest scope notes (all are documented in `09_Future_Improvements.md`):
+Honest scope notes:
 
 - **In-memory rate limiting** — not suitable for multi-instance deployment.
 - **Single-instance WebSocket** — Socket.io is not horizontally scaled (no Redis adapter).
@@ -454,11 +392,11 @@ Honest scope notes (all are documented in `09_Future_Improvements.md`):
 - **Search** — MongoDB regex/text search, not Elasticsearch/OpenSearch.
 - **No production deployment** — Docker Compose targets local development; no cloud/infra manifests.
 - **No audit log** — the activity feed is an event history, not an immutable audit trail.
-- **CI/CD** — a real-time CI-status event channel exists, but there is no external webhook receiver or pipeline engine.
+- **CI/CD** — there is no pipeline engine or external CI webhook receiver.
 
 ## Future Improvements
 
-See `docs/09_Future_Improvements.md` for the full roadmap. Highlights:
+Highlights of a realistic roadmap:
 
 - Redis rate limiting and queued background jobs (BullMQ)
 - Socket.io Redis adapter for horizontal real-time scaling

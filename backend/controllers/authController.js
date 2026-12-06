@@ -2,10 +2,16 @@ import bcrypt from "bcryptjs";
 import User from "../models/userModel.js";
 import generateToken from "../utils/generateToken.js";
 
+/* Email lookup that ignores letter case, so "A@x.com" and "a@x.com" are the
+   same account (also matches emails stored before normalisation). */
+const findByEmail = (email) =>
+    User.findOne({ email }).collation({ locale: "en", strength: 2 });
+
 /* signup */
 export const signup = async (req, res) => {
     try {
-        const { userName, email, password } = req.body;
+        const { userName, password } = req.body;
+        const email = typeof req.body.email === "string" ? req.body.email.trim() : req.body.email;
 
         // --- Input validation ---
         if (!userName || typeof userName !== "string" || !/^[a-z0-9_-]{3,34}$/.test(userName)) {
@@ -23,7 +29,7 @@ export const signup = async (req, res) => {
             return res.status(400).json({ message: "Username already exists" });
         }
 
-        const existingUser = await User.findOne({ email });
+        const existingUser = await findByEmail(email);
         if (existingUser) {
             return res.status(400).json({ message: "Email already exists" });
         }
@@ -31,7 +37,7 @@ export const signup = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
         const user = await User.create({
             userName,
-            email,
+            email: email.toLowerCase(),
             password: hashedPassword
         });
 
@@ -52,14 +58,15 @@ export const signup = async (req, res) => {
 /* login */
 export const login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { password } = req.body;
+        const email = typeof req.body.email === "string" ? req.body.email.trim() : req.body.email;
 
         // --- Input validation ---
-        if (!email || !password) {
+        if (!email || !password || typeof email !== "string" || typeof password !== "string") {
             return res.status(400).json({ message: "Email and password are required" });
         }
 
-        const user = await User.findOne({ email });
+        const user = await findByEmail(email);
         if (user && await bcrypt.compare(password, user.password)) {
             return res.json({
                 token: generateToken(user._id),
