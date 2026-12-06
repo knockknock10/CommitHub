@@ -33,6 +33,9 @@ const Navbar = () => {
                             {link.label}
                         </a>
                     ))}
+                    <Link to="/login" className="ch-nav-link ch-nav-link-mobile-only" onClick={close}>
+                        Sign in
+                    </Link>
                 </nav>
                 <div className="ch-nav-right">
                     <Link to="/login" className="ch-nav-signin">Sign in</Link>

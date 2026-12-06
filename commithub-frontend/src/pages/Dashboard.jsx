@@ -136,7 +136,7 @@ const Dashboard = () => {
                     <div className="profile-stats">
                         <div className="profile-stat">
                             <span className="profile-stat-value">
-                                {profile.followers}
+                                {profile.followers || 0}
                             </span>
                             <span className="profile-stat-label">followers</span>
                         </div>
