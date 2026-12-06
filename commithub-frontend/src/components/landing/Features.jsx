@@ -7,7 +7,7 @@ const features = [
             </svg>
         ),
         title: "Repositories",
-        desc: "Host public and private repos. Import from GitHub, GitLab, or Bitbucket."
+        desc: "Create public and private repositories, browse files, and work with branches and commits."
     },
     {
         icon: (
@@ -18,7 +18,7 @@ const features = [
             </svg>
         ),
         title: "Issues & PRs",
-        desc: "Track bugs and features. Review code with diffs and inline comments."
+        desc: "Track bugs and features. Review pull requests with diffs and inline comments, and resolve merge conflicts."
     },
     {
         icon: (
@@ -28,8 +28,8 @@ const features = [
                 <path d="M5 10.5l1.5-2 2.5 1.5M11 6l1.5 1.5 2-2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
         ),
-        title: "CI/CD",
-        desc: "Define pipelines as YAML. Tests, builds, and deploys on every push."
+        title: "Branch protection",
+        desc: "Require approvals before merging and keep important branches safe."
     },
     {
         icon: (
@@ -40,7 +40,7 @@ const features = [
             </svg>
         ),
         title: "Team access",
-        desc: "Roles, teams, and org-level permissions. Scale from 2 to 200 people."
+        desc: "Collaborators, organisations and teams with role-based permissions."
     },
     {
         icon: (
@@ -50,7 +50,7 @@ const features = [
             </svg>
         ),
         title: "Activity feed",
-        desc: "See who changed what, when, and where. One stream across all repos."
+        desc: "See who changed what and when, with notifications for what needs your attention."
     },
     {
         icon: (
@@ -60,8 +60,8 @@ const features = [
                 <path d="M7 14h6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
             </svg>
         ),
-        title: "Discussions",
-        desc: "Conversations outside of issues. Share ideas and resolve questions."
+        title: "Live updates",
+        desc: "Repository and pull request activity updates in real time over Socket.IO."
     }
 ];
 
@@ -72,7 +72,7 @@ const Features = () => {
                 <div className="ch-section-header ch-section-header-centered">
                     <h2 className="ch-section-title">What you get</h2>
                     <p className="ch-section-desc">
-                        Everything you need to host, collaborate on, and ship code.
+                        Repositories, reviews and collaboration, modelled on Git-style workflows.
                     </p>
                 </div>
                 <div className="ch-features-grid">

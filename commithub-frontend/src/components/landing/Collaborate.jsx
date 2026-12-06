@@ -1,9 +1,11 @@
+import { Link } from "react-router-dom";
+
 const items = [
     { avatar: "PS", color: "#58a6ff", actor: "Priya S.", action: "opened PR", resource: "#42 — feat/repo-search", type: "pr" },
     { avatar: "MJ", color: "#238636", actor: "Marcus J.", action: "merged", resource: "a1b2c3d", type: "merge" },
     { avatar: "ER", color: "#bc8cff", actor: "Elena R.", action: "closed issue", resource: "#142 — auth timeout on Safari", type: "issue" },
     { avatar: "DK", color: "#d29922", actor: "David K.", action: "reviewed", resource: "PR #38 — add rate limiting", type: "review" },
-    { avatar: "TL", color: "#388bfd", actor: "Tina L.", action: "deployed", resource: "v2.3.0 to production", type: "deploy" }
+    { avatar: "TL", color: "#388bfd", actor: "Tina L.", action: "commented on", resource: "#44 — update README", type: "review" }
 ];
 
 const Collaborate = () => {
@@ -32,7 +34,7 @@ const Collaborate = () => {
                                     <circle cx="5.5" cy="5.5" r="2.5" stroke="currentColor" strokeWidth="1.3"/>
                                     <path d="M1.5 13c1.5 1 3 1.7 4.5 2M5.5 9h6M5.5 11.5h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
                                 </svg>
-                                <span>Issue tracking with labels, milestones, and assignees</span>
+                                <span>Issue tracking with assignees, comments and status</span>
                             </li>
                             <li className="ch-collab-list-item">
                                 <svg viewBox="0 0 16 16" fill="none" width="13" height="13" aria-hidden="true">
@@ -41,30 +43,30 @@ const Collaborate = () => {
                                     <rect x="2.5" y="8" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.3"/>
                                     <rect x="8" y="8" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.3"/>
                                 </svg>
-                                <span>Team permissions that scale from 2 people to 200</span>
+                                <span>Collaborators, organisations and teams with role-based permissions</span>
                             </li>
                             <li className="ch-collab-list-item">
                                 <svg viewBox="0 0 16 16" fill="none" width="13" height="13" aria-hidden="true">
                                     <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.3"/>
                                     <path d="M8 4.5v4.5l2.5 1.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                                 </svg>
-                                <span>Real-time activity across every repo in your organization</span>
+                                <span>Live activity updates for repositories and pull requests</span>
                             </li>
                         </ul>
                         <div className="ch-collab-cta">
-                            <a href="/signup" className="ch-hero-cta ch-hero-cta-primary">
+                            <Link to="/signup" className="ch-hero-cta ch-hero-cta-primary">
                                 Create your team
                                 <svg viewBox="0 0 16 16" fill="none" width="11" height="11" aria-hidden="true">
                                     <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
                                 </svg>
-                            </a>
-                            <a href="/login" className="ch-hero-cta ch-hero-cta-ghost">
+                            </Link>
+                            <Link to="/login" className="ch-hero-cta ch-hero-cta-ghost">
                                 Already here?
-                            </a>
+                            </Link>
                         </div>
                     </div>
 
-                    <div className="ch-activity-feed">
+                    <div className="ch-activity-feed" aria-label="Sample activity">
                         {items.map((item, i) => (
                             <div key={i} className="ch-activity-item">
                                 <div className="ch-activity-avatar" style={{background: item.color}}>

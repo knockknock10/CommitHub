@@ -1,6 +1,6 @@
 import api from "./axios";
 
-const O = (e) => { if (e && e.offline) throw new Error("Server unreachable"); throw e; };
+const O = (e) => { if (e && e.offline) throw new Error("Server unreachable", { cause: e }); throw e; };
 
 export const fetchCollaborators = async (repoId) => {
     try { const r = await api.get(`/repositories/${repoId}/collaborators`); return r.data; } catch (e) { O(e); }

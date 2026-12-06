@@ -26,6 +26,10 @@ dotenv.config();
 
 const app = express();
 
+/* Render and most hosts sit behind a reverse proxy; without this every client
+   shares the proxy's IP and the auth rate limiter blocks everyone together. */
+app.set("trust proxy", 1);
+
 /* Observability Middleware */
 app.use(requestIdMiddleware);
 app.use(requestLogger);
@@ -90,7 +94,7 @@ app.use(express.json({ limit: "4mb" }));
 const corsOptions = {
     origin: process.env.CORS_ORIGIN
         ? process.env.CORS_ORIGIN.split(",").map(o => o.trim())
-        : true, // Allow all in development if not configured
+        : !config.isProduction, // Open in development; closed in production until CORS_ORIGIN is set
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
@@ -125,6 +129,16 @@ app.use(globalErrorHandler);
 
 const PORT = config.port;
 const startServer = async () => {
+
+    const missing = ["MONGO_URI", "JWT_SECRET"].filter((name) => !process.env[name]);
+    if (missing.length > 0) {
+        console.error(`Missing required environment variables: ${missing.join(", ")}`);
+        process.exit(1);
+    }
+
+    if (config.isProduction && !process.env.CORS_ORIGIN) {
+        console.warn("CORS_ORIGIN is not set; browser clients on other origins will be blocked.");
+    }
 
     try {
         await connectDB();
