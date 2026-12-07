@@ -37,6 +37,19 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: commithub
+          POSTGRES_USER: commithub
+          POSTGRES_PASSWORD: commithub-ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commithub -d commithub"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
 
     defaults:
       run:
@@ -47,6 +60,8 @@ jobs:
       JWT_SECRET: commithub-ci-only-secret-that-is-not-used-outside-tests
       NODE_ENV: test
       PORT: 5001
+      DATABASE_URL: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub?schema=public
 
     steps:
       - name: Check out repository
@@ -61,6 +76,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Apply PostgreSQL migrations
+        run: npm run db:migrate:deploy
+
+      - name: Verify PostgreSQL schema and relations
+        run: npm run db:verify
 
       - name: Run backend tests
         run: npm test
