@@ -120,9 +120,9 @@ async function restoreDeferredRelations(tableName, definition, fieldName) {
 }
 
 async function main() {
-  const sourceUri = process.env.MONGO_SOURCE_URI;
+  const sourceUri = process.env.MONGO_SOURCE_URI || process.env.MONGO_URI;
   if (!sourceUri) {
-    throw new Error('Set MONGO_SOURCE_URI to the source MongoDB connection string. It is read only and must not be committed.');
+    throw new Error('Set MONGO_SOURCE_URI (or MONGO_URI on the migration host) to the source MongoDB connection string. It is read only and must not be committed.');
   }
   if (!process.env.DATABASE_URL || !process.env.DATABASE_URL_UNPOOLED) {
     throw new Error('Set DATABASE_URL (pooled) and DATABASE_URL_UNPOOLED (direct) for the Neon target.');
@@ -166,7 +166,7 @@ async function main() {
   for (const [table, definition] of Object.entries(models)) {
     const targetCount = await countRows(prisma[definition.target]);
     const sourceCount = sourceCounts[table];
-    if (targetCount < sourceCount) discrepancies.push({ table, sourceCount, targetCount });
+    if (targetCount !== sourceCount) discrepancies.push({ table, sourceCount, targetCount });
   }
   if (discrepancies.length) {
     throw new Error(`Row-count verification failed: ${JSON.stringify(discrepancies)}`);

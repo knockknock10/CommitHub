@@ -45,12 +45,20 @@ async function main() {
         assert.equal(populatedRepository.owner.userName, prefix, 'simple populate must preserve response keys');
 
         await Repository.updateOne({ _id: ids.repository }, {
-            $addToSet: { branches: 'feature/adapter' },
-            $inc: { stars: 1 }
+            $addToSet: { branches: 'feature/adapter' }
         });
+        await Repository.updateOne({ _id: ids.repository }, { $inc: { stars: 1 } });
+        const incrementedRepository = await Repository.findByIdAndUpdate(
+            ids.repository,
+            { $inc: { stars: 1 } },
+            { new: true }
+        );
+        assert.equal(incrementedRepository.stars, 2, 'findOneAndUpdate increments must be applied atomically');
         const updatedRepository = await Repository.findById(ids.repository).lean();
         assert.ok(updatedRepository.branches.includes('feature/adapter'));
-        assert.equal(updatedRepository.stars, 1);
+        assert.equal(updatedRepository.stars, 2);
+        await Repository.updateMany({ owner: ids.user }, { $inc: { forks: 2 } });
+        assert.equal((await Repository.findById(ids.repository).lean()).forks, 2, 'updateMany increments must be applied by PostgreSQL');
 
         const firstStar = await User.collection.updateOne(
             { _id: ids.user },

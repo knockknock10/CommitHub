@@ -225,7 +225,7 @@ function applyCollation(where, collation) {
 function updatePayload(update) {
     if (!isPlainObject(update)) throw new TypeError('Updates must be an object');
     const hasOperators = Object.keys(update).some((key) => key.startsWith('$'));
-    if (!hasOperators) return { set: normalize(update) };
+    if (!hasOperators) return { set: normalize(update), inc: {}, addToSet: {}, push: {}, pull: {}, unset: [] };
     const result = { set: {}, inc: {}, addToSet: {}, push: {}, pull: {}, unset: [] };
     for (const [operator, fields] of Object.entries(update)) {
         if (operator === '$set') Object.assign(result.set, normalize(fields));
@@ -455,6 +455,17 @@ export function createModelAdapter(modelName, fields) {
         async updateOne(filter, update, { touchTimestamp = true } = {}) {
             const rows = await this.findRaw(filter, { take: 1 });
             if (!rows.length) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+            const changes = updatePayload(update);
+            const incrementFields = Object.entries(changes.inc);
+            const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
+                Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
+            if (incrementFields.length && !hasOtherChanges) {
+                const data = Object.fromEntries(incrementFields.map(([key, amount]) => [mapKey(key), { increment: Number(amount) }]));
+                if (touchTimestamp) data.updatedAt = new Date();
+                await delegate().update({ where: { id: rows[0]._id }, data });
+                const changed = incrementFields.some(([, amount]) => Number(amount) !== 0);
+                return { acknowledged: true, matchedCount: 1, modifiedCount: changed ? 1 : 0 };
+            }
             const before = JSON.stringify(rows[0]);
             const after = await this.applyUpdate(rows[0], update, { touchTimestamp });
             const comparable = (record) => JSON.stringify(Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'updatedAt')));
@@ -483,6 +494,17 @@ export function createModelAdapter(modelName, fields) {
                 }
                 case 'updateOne': return this.updateOne(filter, update);
                 case 'updateMany': {
+                    const changes = updatePayload(update);
+                    const incrementFields = Object.entries(changes.inc);
+                    const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
+                        Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
+                    if (incrementFields.length && !hasOtherChanges) {
+                        const data = Object.fromEntries(incrementFields.map(([key, amount]) => [mapKey(key), { increment: Number(amount) }]));
+                        data.updatedAt = new Date();
+                        const result = await delegate().updateMany({ where: convertWhere(filter, modelName), data });
+                        const changed = incrementFields.some(([, amount]) => Number(amount) !== 0);
+                        return { acknowledged: true, matchedCount: result.count, modifiedCount: changed ? result.count : 0 };
+                    }
                     const rows = await this.findRaw(filter);
                     let modifiedCount = 0;
                     for (const row of rows) {
@@ -509,7 +531,19 @@ export function createModelAdapter(modelName, fields) {
                         return query.asLean ? projected : new PrismaDocument(this, projected);
                     }
                     const before = this.hydrate(current);
-                    const after = this.hydrate(await this.applyUpdate(current, update));
+                    const changes = updatePayload(update);
+                    const incrementFields = Object.entries(changes.inc);
+                    const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
+                        Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
+                    let after;
+                    if (incrementFields.length && !hasOtherChanges) {
+                        const data = Object.fromEntries(incrementFields.map(([key, amount]) => [mapKey(key), { increment: Number(amount) }]));
+                        data.updatedAt = new Date();
+                        const updated = await delegate().update({ where: { id: current._id }, data });
+                        after = this.hydrate(plainRecord(updated));
+                    } else {
+                        after = this.hydrate(await this.applyUpdate(current, update));
+                    }
                     const chosen = options?.new || options?.returnDocument === 'after' ? after : before;
                     for (const population of query.populations) await this.populateRecords([chosen], population);
                     const projected = this.applyProjection(chosen, query.projection);
