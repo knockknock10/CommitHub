@@ -160,8 +160,8 @@ export const starRepository = asyncHandler(async (req, res) => {
         throw new AppError("You do not have access to this repository", 403);
     }
 
-    // raw collection update: mongoose injects updatedAt via timestamps,
-    // which would make modifiedCount 1 even when nothing changed
+    // Use the raw atomic array update so no-op stars do not change the counter
+    // or report a modification through the timestamp field.
     const result = await User.collection.updateOne(
         { _id: req.user._id },
         { $addToSet: { starRepo: repository._id } }

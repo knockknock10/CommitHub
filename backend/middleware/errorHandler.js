@@ -12,27 +12,24 @@ class AppError extends Error {
 }
 
 const handleValidationError = (error) => {
-    // Mongoose validation errors contain multiple field errors, so combine them into one message
-    const message = Object.values(error.errors)
+    const details = Object.values(error.errors || {})
         .map((item) => item.message)
-        .join(", ");
-
-    return new AppError(message || "Invalid request data", 400);
+        .filter(Boolean);
+    return new AppError(details.join(", ") || "Invalid request data", 400);
 };
 
-const handleCastError = () => {
-    // Invalid MongoDB IDs should be a client error, not an internal server error
-    return new AppError("Invalid resource identifier", 400);
-};
+const handleCastError = () =>
+    new AppError("Invalid resource identifier", 400);
 
 const handleDuplicateKeyError = (error) => {
-    // Find which unique field caused the duplicate value error
-    const field = Object.keys(error.keyPattern || error.keyValue || {})[0];
+    const target = error.keyPattern || error.keyValue || error.meta?.target;
+    const field = Array.isArray(target)
+        ? target.join(", ")
+        : typeof target === "string"
+            ? target
+            : Object.keys(target || {})[0];
 
-    if (field) {
-        return new AppError(`A resource with this ${field} already exists`, 409);
-    }
-
+    if (field) return new AppError(`A resource with this ${field} already exists`, 409);
     return new AppError("A resource with the provided value already exists", 409);
 };
 
@@ -54,8 +51,14 @@ const globalErrorHandler = (err, req, res, next) => {
         error = handleValidationError(err);
     } else if (err.name === "CastError") {
         error = handleCastError();
-    } else if (err.code === 11000) {
+    } else if (err.code === 11000 || err.code === "P2002") {
         error = handleDuplicateKeyError(err);
+    } else if (err.code === "P2025") {
+        error = new AppError("The requested resource was not found", 404);
+    } else if (err.code === "P2003" || err.code === "P2014") {
+        error = new AppError("The operation conflicts with a related resource", 409);
+    } else if (["P2000", "P2006", "P2011", "P2012", "P2023"].includes(err.code)) {
+        error = new AppError("Invalid request data", 400);
     } else if (
         err.name === "JsonWebTokenError" ||
         err.name === "TokenExpiredError" ||

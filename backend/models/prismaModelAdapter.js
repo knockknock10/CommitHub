@@ -25,7 +25,8 @@ function normalize(value) {
 
 function normalizeJson(value) {
     if (value === undefined) return undefined;
-    if (value === null || value instanceof Date) return value;
+    if (value === null) return value;
+    if (value instanceof Date) return value.toISOString();
     if (typeof value.toHexString === 'function') return value.toHexString();
     if (Array.isArray(value)) return value.map(normalizeJson);
     if (isPlainObject(value)) {
@@ -40,7 +41,52 @@ const JSON_FIELDS = {
 };
 
 function normalizeModelField(modelName, field, value) {
-    return JSON_FIELDS[modelName]?.has(field) ? normalizeJson(value) : normalize(value);
+    if (!JSON_FIELDS[modelName]?.has(field)) return normalize(value);
+    const normalized = normalizeJson(value);
+    if (modelName !== 'PullRequest' || !['reviews', 'comments'].includes(field) || !Array.isArray(normalized)) {
+        return normalized;
+    }
+    const now = new Date().toISOString();
+    return normalized.map((item) => {
+        const createdAt = item.createdAt || now;
+        const embedded = { ...item };
+        if (field === 'reviews' && embedded.reviewer !== undefined) embedded.reviewer = idOf(embedded.reviewer);
+        if (field === 'comments' && embedded.author !== undefined) embedded.author = idOf(embedded.author);
+        return {
+            ...embedded,
+            _id: idOf(item._id ?? item.id) || crypto.randomBytes(12).toString('hex'),
+            createdAt,
+            updatedAt: item.updatedAt || createdAt
+        };
+    });
+}
+
+function createEmbeddedDocumentArray(records = []) {
+    const array = records.map((record) => ({ ...record }));
+    Object.defineProperty(array, 'id', {
+        enumerable: false,
+        value(value) {
+            const sought = idOf(value);
+            return this.find((record) => idOf(record?._id ?? record?.id) === sought) || null;
+        }
+    });
+    Object.defineProperty(array, 'push', {
+        enumerable: false,
+        value(...items) {
+            const now = new Date().toISOString();
+            const normalized = items.map((item) => {
+                const createdAt = item.createdAt || now;
+                return {
+                    ...item,
+                    _id: idOf(item._id ?? item.id) || crypto.randomBytes(12).toString('hex'),
+                    createdAt,
+                    updatedAt: item.updatedAt || createdAt
+                };
+            });
+            return Array.prototype.push.apply(this, normalized);
+        }
+    });
+    return array;
 }
 
 function mapKey(key) {
@@ -161,6 +207,10 @@ class PrismaDocument {
     constructor(adapter, record) {
         Object.defineProperty(this, '__adapter', { value: adapter, enumerable: false });
         Object.assign(this, record);
+        if (adapter.modelName === 'PullRequest') {
+            if (Object.hasOwn(record, 'reviews')) this.reviews = createEmbeddedDocumentArray(this.reviews || []);
+            if (Object.hasOwn(record, 'comments')) this.comments = createEmbeddedDocumentArray(this.comments || []);
+        }
         Object.defineProperty(this, 'id', { get: () => this._id, enumerable: false });
     }
 
@@ -182,6 +232,10 @@ class PrismaDocument {
         const saved = await this.__adapter.saveDocument(this);
         for (const key of Object.keys(this)) delete this[key];
         Object.assign(this, saved);
+        if (this.__adapter.modelName === 'PullRequest') {
+            if (Object.hasOwn(this, 'reviews')) this.reviews = createEmbeddedDocumentArray(this.reviews || []);
+            if (Object.hasOwn(this, 'comments')) this.comments = createEmbeddedDocumentArray(this.comments || []);
+        }
         return this;
     }
 
@@ -408,7 +462,11 @@ export function createModelAdapter(modelName, fields) {
                     const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: this.userSelect(population.select) });
                     const byId = new Map(users.map((user) => [user.id, plainRecord(user)]));
                     for (const record of records) {
-                        record[head] = (record[head] || []).map((item) => ({ ...item, [childField]: byId.get(idOf(item?.[childField])) || item?.[childField] }));
+                        const populated = (record[head] || []).map((item) => ({
+                        ...item,
+                        [childField]: byId.get(idOf(item?.[childField])) || item?.[childField]
+                    }));
+                    record[head] = createEmbeddedDocumentArray(populated);
                     }
                     return records;
                 }

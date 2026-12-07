@@ -6,6 +6,7 @@ node_modules/
 logs
 .env
 .env.*
+!.env.example
 dist/
 build/
 coverage/
@@ -14,3 +15,6 @@ BUGS_FOUND.md
 continue.json
 docs
 .neon
+
+# Prisma 7 generated client
+backend/generated/

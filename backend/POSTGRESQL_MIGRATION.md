@@ -3,26 +3,28 @@
 ## Current state
 
 - Neon project `frosty-frog-80214999`, production branch, is linked in the local workspace.
-- PostgreSQL schema is deployed through three checked-in Prisma migrations.
+- PostgreSQL schema is deployed through four checked-in Prisma migrations; the linked Neon production branch reports the migration history up to date.
+- Prisma ORM 7.10.1 is used with `@prisma/adapter-pg`; the vulnerable pinned `effect@3.20.0` CLI dependency is overridden to the patched `3.22.1`; the CLI reads `DATABASE_URL_UNPOOLED` from `prisma.config.ts`, while the live application uses the pooled `DATABASE_URL`.
+- Prisma Client is generated in `backend/generated/prisma` during install. Node.js 22.18 or newer is required for the generated TypeScript client.
 - The schema has 17 application tables, matching the 17 persisted Mongoose models.
 - IDs remain 24-character strings so Mongo ObjectIds can be retained without changing API/JWT identifiers.
 - `DATABASE_URL` is pooled and intended for application traffic; `DATABASE_URL_UNPOOLED` is direct and intended for schema migrations and bulk data transfer.
-- The live Express application still starts with `MONGO_URI` and controllers still use Mongoose. Do not remove the MongoDB service or switch Render's runtime yet.
+- The backend runtime is Prisma/PostgreSQL-only: it requires `DATABASE_URL`, uses `DATABASE_URL_UNPOOLED` for schema migration commands, and has no Mongoose dependency. Render has both Neon URLs staged, while the existing `MONGO_URI` is retained for the one-time source import. No production deploy or cutover has been triggered.
 
 ## Commands
 
 Run from `backend/`:
 
 ```bash
-npm ci
-npm run db:generate
+node --version  # 22.18 or newer
+npm ci          # runs prisma generate in postinstall
 npm run db:migrate:status
 npm run db:migrate:deploy
 npm run db:verify
 npm run db:verify-adapter
 ```
 
-`db:verify` writes temporary records covering all model relations inside one transaction and deliberately rolls the transaction back. `db:verify-adapter` exercises the Prisma-backed model compatibility layer, including atomic counters, and is restricted to `NODE_ENV=test` against a disposable PostgreSQL database. The adapter test deletes its temporary rows; do not point it at a database containing user data.
+`db:verify` writes temporary records covering all model relations inside one transaction and deliberately rolls the transaction back. `db:verify-adapter` exercises the Prisma-backed model compatibility layer, including document updates/deletes, embedded JSONB projections, atomic counters, concurrent array updates and `$each`; it is restricted to `NODE_ENV=test` against a disposable PostgreSQL database. The adapter test deletes its temporary rows; do not point it at a database containing user data.
 
 ## MongoDB data transfer
 
@@ -44,19 +46,19 @@ The source MongoDB connection is intentionally separate from the target Neon cre
 
 5. Compare per-model source/target counts and verify references. Keep the Mongo backup and source intact until cutover is accepted.
 
-The import uses original ObjectId strings, copies embedded PR reviews/comments into JSONB without changing their embedded `_id` keys, and performs self-reference restoration for repository forks and review-comment threads. It uses batches and can be rerun after interruption. It refuses to write unless `--apply` is explicit.
+The import connects to PostgreSQL through `DATABASE_URL_UNPOOLED` (falling back to `DATABASE_URL` only if no direct URL is supplied). It uses original ObjectId strings, copies embedded PR reviews/comments into JSONB without changing their embedded `_id` keys, and performs self-reference restoration for repository forks and review-comment threads. It uses batches, skips already imported IDs and performs exact per-table row-count checks after the import. It refuses to write unless `--apply` is explicit. Foreign-key/unique violations stop the run rather than silently dropping invalid records.
 
 ## Remaining cutover work
 
-The API conversion is not complete. The server boot sequence, readiness endpoint, authentication, authorization, controllers, service helpers, realtime handlers, seed scripts, and integration tests still use Mongoose-specific queries and document methods. The source audit found Mongoose query usage across 65 backend files and 606 query/API reference lines. Do not route traffic to Neon until these are migrated to Prisma and API behavior is covered by PostgreSQL-backed tests.
+The application code conversion is implemented on this branch: all 17 model entry points use Prisma-backed adapters, Express startup/readiness/shutdown use PostgreSQL, the backend no longer depends on Mongoose, and integration tests now run against PostgreSQL. Local PostgreSQL validation with Prisma 7.10.1 passed all 612 backend integration tests across the 22 test files. A production-only `npm ci --omit=dev` and `npm start` smoke test applied the migrations and returned PostgreSQL readiness successfully; the production dependency audit reports zero vulnerabilities. The Prisma 7 production install/start smoke test passed and `npm audit --omit=dev` reports zero vulnerabilities after the patched Effect override. GitHub Actions passed on the previous PR head; the newly updated head must also pass before merge. Source MongoDB data has not yet been imported, and Render has not been deployed or cut over.
 
-Recommended sequence:
+Remaining operational sequence:
 
-1. Convert authentication/users and repository access first, retaining JWT and bcrypt contracts.
-2. Convert repositories, collaborators, organizations, teams, and permissions.
-3. Convert issues/comments, pull requests/reviews, releases/tags, activity, and notifications.
-4. Convert realtime, health/readiness, seeders, and test helpers.
-5. Run the full API test suite against PostgreSQL, then execute the Mongo import and reconciliation.
-6. Deploy the Prisma-backed API, validate signup/login and core repository/PR flows, and only then remove Mongoose and `MONGO_URI`.
+1. Obtain secure read access to the existing MongoDB source and create a verified backup/export.
+2. Freeze writes for the final copy, run the dry-run importer, then execute `--apply` against the Neon production branch.
+3. Reconcile exact counts for every table and validate foreign keys, original IDs, and embedded PR reviews/comments.
+4. Rotate the Neon password that was shared in the chat, then update the pooled and direct Render URLs with the new credentials.
+5. Deploy the Prisma-backed backend, confirm `/api/health/ready`, and exercise signup/login, repository CRUD, PR/review/merge, collaborators, notifications, realtime and Git filesystem flows.
+6. Keep the MongoDB source and backup intact for a rollback window; remove the legacy URI/importer only after production is accepted.
 
-The migration scripts do not modify MongoDB. No production cutover is performed by these commands.
+The importer reads MongoDB only; it never modifies or deletes source records. The production Neon branch currently has the complete empty schema (17 application tables, zero application rows). No production cutover is performed by these commands. The source MongoDB URI is not exposed by the Render connection tools available in this workspace, so the data import cannot be run until the source URI is supplied securely to the import process.

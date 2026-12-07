@@ -119,6 +119,16 @@ async function main() {
             .populate('comments.author', 'userName email');
         assert.equal(populatedPullRequest.reviews[0].reviewer.userName, prefix);
         assert.equal(populatedPullRequest.comments[0].author.userName, prefix);
+        const reviewId = populatedPullRequest.reviews[0]._id;
+        assert.equal(populatedPullRequest.reviews.id(reviewId).state, 'approved', 'embedded review arrays must support Mongoose-style id lookup');
+        populatedPullRequest.reviews.push({ reviewer: ids.user, state: 'commented', comment: 'new review', reviewedCommit: 'abc123' });
+        const generatedReviewId = populatedPullRequest.reviews[1]._id;
+        assert.match(generatedReviewId, /^[a-f0-9]{24}$/);
+        assert.ok(populatedPullRequest.reviews[1].createdAt && populatedPullRequest.reviews[1].updatedAt,
+            'new embedded reviews must receive IDs and timestamps');
+        await populatedPullRequest.save();
+        assert.equal(populatedPullRequest.reviews.id(generatedReviewId).state, 'commented',
+            'save must rehydrate embedded document-array helpers');
         const projectedReviews = await PullRequest.findById(ids.pullRequest).select('reviews.state');
         assert.equal(projectedReviews.reviews[0].state, 'approved', 'nested JSONB field projections must retain embedded values');
         assert.equal(projectedReviews.reviews[0].reviewer, undefined, 'nested projections must exclude unselected embedded fields');

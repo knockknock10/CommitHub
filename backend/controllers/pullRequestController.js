@@ -1508,6 +1508,7 @@ export const updatePullRequestReview = async (req, res) => {
         review.state = state;
         review.comment = comment;
         review.reviewedCommit = sourceCommitId;
+        review.updatedAt = new Date().toISOString();
 
         await pullRequest.save();
 

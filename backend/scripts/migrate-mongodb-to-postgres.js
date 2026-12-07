@@ -1,7 +1,10 @@
 import 'dotenv/config';
 import { MongoClient } from 'mongodb';
-import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
+import { PrismaClient } from '../generated/prisma/client.ts';
+import { PrismaPg } from '@prisma/adapter-pg';
+const targetDatabaseUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+const prismaAdapter = new PrismaPg({ connectionString: targetDatabaseUrl, max: 3, connectionTimeoutMillis: 10000 });
+const prisma = new PrismaClient({ adapter: prismaAdapter });
 const BATCH_SIZE = Number.parseInt(process.env.MIGRATION_BATCH_SIZE || '100', 10);
 let mongoDb;
 let mongoClient;
