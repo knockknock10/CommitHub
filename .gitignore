@@ -18,3 +18,6 @@ docs
 
 # Prisma 7 generated client
 backend/generated/
+
+# Keep the backend setup template in Git.
+!backend/.env.example
