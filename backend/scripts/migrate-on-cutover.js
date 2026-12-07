@@ -15,3 +15,15 @@ if (result.error) {
     process.exit(1);
 }
 if (result.status !== 0) process.exit(result.status ?? 1);
+
+if (process.env.DEMO_SEED_ENABLED === 'true') {
+    const seed = spawnSync(process.execPath, ['scripts/seed-demo.js'], {
+        stdio: 'inherit',
+        env: process.env
+    });
+    if (seed.error) {
+        console.error('Unable to start the demo seed:', seed.error.message);
+        process.exit(1);
+    }
+    if (seed.status !== 0) process.exit(seed.status ?? 1);
+}
