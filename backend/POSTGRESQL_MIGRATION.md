@@ -22,11 +22,11 @@ npm run db:verify
 npm run db:verify-adapter
 ```
 
-`db:verify` writes temporary records covering all model relations inside one transaction and deliberately rolls the transaction back. `db:verify-adapter` exercises the Prisma-backed model compatibility layer and is restricted to `NODE_ENV=test` against a disposable PostgreSQL database. The adapter test deletes its temporary rows; do not point it at a database containing user data.
+`db:verify` writes temporary records covering all model relations inside one transaction and deliberately rolls the transaction back. `db:verify-adapter` exercises the Prisma-backed model compatibility layer, including atomic counters, and is restricted to `NODE_ENV=test` against a disposable PostgreSQL database. The adapter test deletes its temporary rows; do not point it at a database containing user data.
 
 ## MongoDB data transfer
 
-The source MongoDB connection is intentionally separate from the target Neon credentials. Provide it as `MONGO_SOURCE_URI` through a secure local environment or secret manager; never commit it.
+The source MongoDB connection is intentionally separate from the target Neon credentials. Provide it as `MONGO_SOURCE_URI` through a secure local environment or secret manager; on the existing Render host it can use the already-configured `MONGO_URI`. Never commit either value.
 
 1. Take a MongoDB backup/export and pause application writes for the final cutover window.
 2. Ensure `DATABASE_URL` and `DATABASE_URL_UNPOOLED` point to the target Neon project and all Prisma migrations are deployed.
