@@ -195,9 +195,9 @@
     padding-top: 3px;
 }
 
-.gh-pr-status-icon.open { color: #3fb950; }
-.gh-pr-status-icon.closed { color: #8b949e; }
-.gh-pr-status-icon.merged { color: #a371f7; }
+.gh-pr-status-icon.open { color: var(--success); }
+.gh-pr-status-icon.closed { color: var(--text-faint); }
+.gh-pr-status-icon.merged { color: var(--merged); }
 
 .gh-pr-info {
     display: flex;

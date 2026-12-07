@@ -1,5 +1,6 @@
 /* ============================================================================
-   Layout — App Shell
+   Layout - app shell. The sidebar sits on the canvas; content lives on an
+   inset, bordered sheet.
    ========================================================================== */
 
 .layout {
@@ -7,7 +8,7 @@
     height: 100dvh;
     display: flex;
     overflow: hidden;
-    background: var(--bg);
+    background: var(--bg-canvas);
     color: var(--text);
 }
 
@@ -16,25 +17,42 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    height: 100vh;
-    height: 100dvh;
+    margin: 8px 8px 8px 0;
     overflow: hidden;
     background: var(--bg);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-sheet);
+}
+
+.layout--no-sidebar .layout-main {
+    margin: 8px;
 }
 
 .layout-content {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 32px 24px;
-    max-width: 1280px;
-    margin: 0 auto;
+    padding: 32px 40px 56px;
     width: 100%;
+    max-width: calc(var(--page-max) + 80px);
+    margin: 0 auto;
     box-sizing: border-box;
 }
 
-/* Editorial measure for pages that own their chrome (e.g. Signal home). */
 .layout--no-sidebar .layout-content {
     max-width: 1440px;
     padding-top: 0;
+}
+
+@media (max-width: 768px) {
+    .layout-main,
+    .layout--no-sidebar .layout-main {
+        margin: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .layout-content {
+        padding: 20px 16px 40px;
+    }
 }

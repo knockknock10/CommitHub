@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .organizations-page {
-    max-width: 1000px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
 }
 
 .organizations-header {

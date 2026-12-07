@@ -14,6 +14,8 @@ import { fetchActivity } from "../api/activityApi";
 import { getUserProfile } from "../api/userApi";
 import { useAuth } from "../context/AuthContext";
 
+import "../styles/activity.css";
+import "../styles/repository.css";
 import "../styles/dashboard.css";
 import "../styles/profile.css";
 

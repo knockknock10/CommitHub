@@ -19,6 +19,8 @@ import {
     LogoutIcon,
     ChevronRightIcon
 } from "../ui/icons";
+import Logo from "../ui/Logo";
+import ThemeToggle from "../ui/ThemeToggle";
 import "../../styles/topbar.css";
 
 const formatRelativeTime = (ts) => {
@@ -164,11 +166,7 @@ const Topbar = ({ onToggleSidebar, hideSearch = false }) => {
                 </button>
 
                 <Link to="/" className="topbar-brand" aria-label="CommitHub home">
-                    <svg viewBox="0 0 32 32" fill="none" width="18" height="18" className="topbar-brand-mark" aria-hidden="true">
-                        <path d="M16 2L2 9l14 7 14-7-14-7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        <path d="M2 23l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        <path d="M2 16l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
+                    <Logo size={22} className="topbar-brand-mark" />
                     <span className="topbar-brand-name">CommitHub</span>
                 </Link>
 
@@ -226,6 +224,8 @@ const Topbar = ({ onToggleSidebar, hideSearch = false }) => {
                             }`}
                     />
                 </div>
+
+                <ThemeToggle className="topbar-icon-btn" />
 
                 <div className="notification-wrapper">
                     <button

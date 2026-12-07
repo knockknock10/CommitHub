@@ -110,8 +110,6 @@
     font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--text-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .owner-display {
@@ -247,7 +245,7 @@
 
 .create-switch input:checked + .create-slider::before {
     transform: translateX(16px);
-    background: #fff;
+    background: var(--bg);
 }
 
 .create-switch input:focus-visible + .create-slider {
@@ -392,9 +390,9 @@
     font-weight: 700;
 }
 
-.gh-commit-status-a { color: #3fb950; }
-.gh-commit-status-m { color: #d29922; }
-.gh-commit-status-d { color: #f85149; }
+.gh-commit-status-a { color: var(--success); }
+.gh-commit-status-m { color: var(--warning); }
+.gh-commit-status-d { color: var(--danger); }
 
 .gh-commit-change-more {
     font-size: 11px;
@@ -434,8 +432,8 @@
     text-align: center;
 }
 
-.gh-commit-msg-status.success { color: #3fb950; }
-.gh-commit-msg-status.error { color: #f85149; }
+.gh-commit-msg-status.success { color: var(--success); }
+.gh-commit-msg-status.error { color: var(--danger); }
 
 /* ---- Commit History List ------------------------------------------------ */
 
@@ -585,12 +583,11 @@
 .gh-diff-status {
     font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
 }
 
-.gh-diff-status-added { color: #3fb950; }
-.gh-diff-status-modified { color: #d29922; }
-.gh-diff-status-deleted { color: #f85149; }
+.gh-diff-status-added { color: var(--success); }
+.gh-diff-status-modified { color: var(--warning); }
+.gh-diff-status-deleted { color: var(--danger); }
 
 .gh-diff-path {
     font-size: 13px;
@@ -609,7 +606,7 @@
 }
 
 .gh-diff-line-add {
-    background: rgba(63, 185, 80, 0.1);
+    background: var(--success-soft);
 }
 
 .gh-diff-num {
