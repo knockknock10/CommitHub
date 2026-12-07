@@ -140,6 +140,12 @@ const startServer = async () => {
     }
 
     try {
+        if (config.isProduction && process.env.POSTGRES_CUTOVER_ENABLED !== "true") {
+            throw new Error(
+                "PostgreSQL production cutover is disabled. Import and reconcile the legacy data, then set POSTGRES_CUTOVER_ENABLED=true to activate the new runtime."
+            );
+        }
+
         await connectDB();
 
         const httpServer = http.createServer(app);

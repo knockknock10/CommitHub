@@ -134,7 +134,7 @@ Frontend checks (also run in CI): `cd commithub-frontend && npm run lint && npm 
 
 The application runtime no longer uses MongoDB or Mongoose. The one-time importer still needs read access to the legacy MongoDB source so existing records can be copied. Use `MONGO_SOURCE_URI` only for the importer, keep it in a local ignored environment file or a secret manager, and never commit it.
 
-Before importing, back up MongoDB and pause writes for the final copy. Review the runbook in [`backend/POSTGRESQL_MIGRATION.md`](backend/POSTGRESQL_MIGRATION.md). The importer starts in read-only dry-run mode; `--apply` is required before it writes to PostgreSQL.
+Production has an explicit safety gate: the backend refuses to start against PostgreSQL until `POSTGRES_CUTOVER_ENABLED=true`. Keep it false until the MongoDB backup, import and row/reference reconciliation are complete. Before importing, pause writes for the final copy. Review the runbook in [`backend/POSTGRESQL_MIGRATION.md`](backend/POSTGRESQL_MIGRATION.md). The importer starts in read-only dry-run mode; `--apply` is required before it writes to PostgreSQL.
 
 ## Current limitations
 

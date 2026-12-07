@@ -107,7 +107,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 
 ### Phase 4 — verification (local PostgreSQL suite passed; CI run pending)
 
-- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 612 backend integration tests across the 22 test files; the latest GitHub Actions run must also pass before merge/cutover.
+- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 613 backend integration tests across the 23 test files; the latest GitHub Actions run must also pass before merge/cutover.
 - Add parity tests for auth, repositories, issues, pull requests, reviews, comments, collaborators, organizations, teams, permissions, notifications, activity, tags, and releases.
 - Verify all foreign keys, unique constraints, case-insensitive email behavior, and transaction rollback.
 - Compare per-table row counts and sampled records before cutover.
@@ -119,6 +119,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Briefly freeze application writes, run the final incremental/full idempotent import, and validate counts.
 - Set Render's `DATABASE_URL` to Neon's pooled URL and the Prisma direct/migration URL as required.
 - Deploy, then verify readiness, signup/login, repository CRUD, PR/review flows, permissions, notifications, realtime events, and Git operations.
+- Keep `POSTGRES_CUTOVER_ENABLED=false` until data import/count/reference reconciliation is accepted. Enable it only for the controlled deploy.
 - Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted.
 
 ### Phase 6 — cleanup (runtime Mongoose removal implemented; final operational cleanup pending cutover)
