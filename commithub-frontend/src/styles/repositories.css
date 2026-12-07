@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .repositories-page {
-    max-width: 1000px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
 }
 
 /* ---- Page header -------------------------------------------------------- */
@@ -191,8 +191,6 @@
 .repo-row-visibility {
     font-size: 10px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     padding: 1px 7px;
     border-radius: var(--radius-pill);
     border: 1px solid var(--border);
@@ -252,8 +250,6 @@
 .repository-item-visibility {
     font-size: 10px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     padding: 1px 6px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);

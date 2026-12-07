@@ -288,6 +288,7 @@ const FeedRow = ({ activity }) => {
    ------------------------------------------------------------------------- */
 
 const Home = () => {
+    const navigate = useNavigate();
     const { user } = useAuth();
 
     const [activities, setActivities] = useState([]);
@@ -562,6 +563,10 @@ const Home = () => {
                                     <StateBlock
                                         variant="empty"
                                         message="No repositories yet."
+                                        action={{
+                                            label: "Create your first repository",
+                                            onClick: () => navigate("/new")
+                                        }}
                                     />
                                 )}
 

@@ -1,6 +1,8 @@
-# CommitHub
+# Branchline
 
-CommitHub is a full-stack project I'm building to understand how a code-hosting platform works beyond the interface. It brings together repositories, branches, commits, pull requests, code reviews and merge handling in one application.
+> The GitHub repository is still named `CommitHub`; Branchline is the product name shown in the app.
+
+Branchline is a full-stack project I'm building to understand how a code-hosting platform works beyond the interface. It brings together repositories, branches, commits, pull requests, code reviews and merge handling in one application.
 
 The frontend is built with React. The backend uses Node.js, Express and MongoDB, with Socket.IO for live updates.
 
@@ -91,7 +93,7 @@ npm install
 npm run dev
 ```
 
-The backend runs on port 5001 and Vite serves the frontend on port 5173.
+The backend runs on port 5001 and Vite serves the frontend at http://localhost:5173/CommitHub/ (the app is built for the `/CommitHub/` base path used on GitHub Pages).
 
 The MongoDB username and password above are the values used by the local Docker Compose setup. They are only for local development; change them before using a different database.
 
@@ -102,7 +104,9 @@ cd backend
 MONGO_URI=mongodb://admin:password@localhost:27017/commithub?authSource=admin npm test
 ```
 
-The tests use Node's built-in test runner and cover the API and repository workflows. Run them against a test database, not a database containing data you need to keep.
+Frontend checks (also run in CI): `cd commithub-frontend && npm run lint && npm run build`.
+
+The backend tests use Node's built-in test runner and cover the API and repository workflows. Run them against a test database, not a database containing data you need to keep.
 
 ## Current limitations
 

@@ -14,6 +14,8 @@ import { fetchActivity } from "../api/activityApi";
 import { getUserProfile } from "../api/userApi";
 import { useAuth } from "../context/AuthContext";
 
+import "../styles/activity.css";
+import "../styles/repository.css";
 import "../styles/dashboard.css";
 import "../styles/profile.css";
 
@@ -136,7 +138,7 @@ const Dashboard = () => {
                     <div className="profile-stats">
                         <div className="profile-stat">
                             <span className="profile-stat-value">
-                                {profile.followers}
+                                {profile.followers || 0}
                             </span>
                             <span className="profile-stat-label">followers</span>
                         </div>

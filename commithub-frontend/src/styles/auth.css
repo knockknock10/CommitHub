@@ -1,58 +1,130 @@
 /* ============================================================================
-   CommitHub — Authentication (Login / Signup)
+   Branchline - Authentication (Login / Signup)
+   Split layout: brand panel with the commit graph, form on the right.
    ========================================================================== */
 
 .ch-auth-page {
     min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     background: var(--bg);
     color: var(--text-primary);
     font-family: var(--font-sans);
-    padding: 24px;
+}
+
+.ch-auth-aside {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    padding: 32px 48px 48px;
+    background: var(--bg-canvas);
+    border-right: 1px solid var(--border);
+}
+
+.ch-auth-aside-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--text-strong);
+}
+
+.ch-auth-aside-brand:hover {
+    color: var(--text-strong);
+}
+
+.ch-auth-aside-body {
+    max-width: 520px;
+    margin: auto 0;
+}
+
+.ch-auth-aside-body .lanes {
+    --surface-muted: var(--bg-canvas);
+}
+
+.ch-auth-aside-text {
+    margin-top: 28px;
+    max-width: 38ch;
+    font-size: 20px;
+    line-height: 1.45;
+    letter-spacing: -0.02em;
+    color: var(--text-strong);
+}
+
+.ch-auth-main {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 32px 40px;
+}
+
+.ch-auth-topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ch-auth-back {
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+.ch-auth-back:hover {
+    color: var(--text-strong);
 }
 
 .ch-auth-shell {
     width: 100%;
-    max-width: 360px;
+    max-width: 380px;
+    margin: auto;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 20px;
+    gap: 24px;
 }
 
 .ch-auth-brand {
-    display: flex;
+    display: none;
     align-items: center;
     gap: 10px;
     color: var(--text-strong);
-    font-size: 20px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 650;
     letter-spacing: -0.02em;
-    line-height: 1;
 }
 
-.ch-auth-brand svg {
-    color: var(--accent);
-    flex-shrink: 0;
+.ch-auth-brand:hover {
+    color: var(--text-strong);
 }
 
 .ch-auth-card {
     width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: 24px 24px 20px;
-    box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 900px) {
+    .ch-auth-page {
+        grid-template-columns: 1fr;
+    }
+
+    .ch-auth-aside {
+        display: none;
+    }
+
+    .ch-auth-brand {
+        display: inline-flex;
+    }
+
+    .ch-auth-main {
+        padding: 16px;
+    }
 }
 
 .ch-auth-head {
-    margin-bottom: 20px;
+    margin-bottom: 28px;
 }
 
 .ch-auth-title {
-    font-size: 20px;
+    font-size: 26px;
     font-weight: 600;
     color: var(--text-strong);
     letter-spacing: -0.02em;
@@ -61,7 +133,7 @@
 }
 
 .ch-auth-sub {
-    font-size: 13px;
+    font-size: 15px;
     color: var(--text-muted);
     line-height: 1.5;
     margin: 0;
@@ -101,7 +173,8 @@
 
 .ch-form-input {
     width: 100%;
-    padding: 8px 12px;
+    height: 40px;
+    padding: 0 12px;
     font-size: 14px;
     font-family: inherit;
     color: var(--text-strong);
@@ -227,9 +300,10 @@
     justify-content: center;
     gap: 8px;
     width: 100%;
-    padding: 10px 16px;
-    margin-top: 4px;
-    font-size: 14px;
+    height: 44px;
+    padding: 0 16px;
+    margin-top: 8px;
+    font-size: 15px;
     font-weight: 600;
     font-family: inherit;
     color: var(--btn-primary-text);
@@ -303,7 +377,7 @@
 
 .ch-auth-demo-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 10px;
 }
 
@@ -316,8 +390,6 @@
 
 .ch-auth-demo-label {
     font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--text-faint);
 }
 

@@ -1,0 +1,77 @@
+.ft-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ft-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 28px;
+    padding-right: 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-primary);
+    font: 500 13px var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+}
+
+.ft-row:hover {
+    background: var(--surface-active);
+}
+
+.ft-row svg {
+    flex-shrink: 0;
+    color: var(--text-faint);
+}
+
+.ft-active {
+    background: var(--accent-soft);
+    color: var(--text-strong);
+}
+
+.ft-active:hover {
+    background: var(--accent-soft-strong);
+}
+
+.ft-active svg {
+    color: var(--accent);
+}
+
+.ft-caret {
+    display: inline-flex;
+    width: 12px;
+    transition: transform var(--duration-fast) var(--ease);
+}
+
+.ft-caret svg {
+    color: var(--text-faint);
+}
+
+.ft-caret-open {
+    transform: rotate(90deg);
+}
+
+.ft-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ft-status {
+    font: 600 11px var(--font-mono);
+}
+
+.ft-added {
+    color: var(--success);
+}
+
+.ft-modified {
+    color: var(--warning);
+}

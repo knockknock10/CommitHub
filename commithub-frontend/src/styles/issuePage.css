@@ -135,7 +135,7 @@
 }
 
 .issue-action-close:hover {
-  background: rgba(244, 63, 94, 0.16);
+  background: var(--danger-soft);
 }
 
 .issue-action-reopen {
@@ -145,7 +145,7 @@
 }
 
 .issue-action-reopen:hover {
-  background: rgba(52, 211, 153, 0.16);
+  background: var(--success-soft);
 }
 
 .issue-body-section {
@@ -194,8 +194,6 @@
   font-size: var(--fs-xs);
   color: var(--text-faint);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .meta-value {
@@ -238,7 +236,7 @@
 }
 
 .comment-delete-btn:hover {
-  background: rgba(244, 63, 94, 0.16);
+  background: var(--danger-soft);
 }
 
 .comment-form {
