@@ -133,6 +133,21 @@ async function main() {
         assert.equal(projectedReviews.reviews[0].state, 'approved', 'nested JSONB field projections must retain embedded values');
         assert.equal(projectedReviews.reviews[0].reviewer, undefined, 'nested projections must exclude unselected embedded fields');
 
+        const projectedMultipleReviewFields = await PullRequest.findById(ids.pullRequest)
+            .select('reviews.state reviews.reviewer');
+        assert.equal(projectedMultipleReviewFields.reviews[0].state, 'approved',
+            'multiple nested includes from one JSONB column must be merged');
+        assert.equal(projectedMultipleReviewFields.reviews[0].reviewer, ids.user,
+            'all requested nested fields must survive a combined projection');
+        assert.equal(projectedMultipleReviewFields.reviews[0].comment, undefined,
+            'combined nested projections must omit unrequested embedded fields');
+
+        const excludedReviewField = await PullRequest.findById(ids.pullRequest).select('-reviews.reviewer');
+        assert.equal(excludedReviewField.reviews[0].reviewer, undefined,
+            'nested exclusion projections must remove the requested embedded field');
+        assert.equal(excludedReviewField.reviews[0].state, 'approved',
+            'nested exclusions must preserve the remaining embedded fields');
+
         await Issue.create({
             _id: ids.issue,
             title: 'Adapter issue',
@@ -164,6 +179,13 @@ async function main() {
             repository: ids.repository,
             metadata: { source: 'adapter-verification' }
         });
+        const activityDocument = await Activity.findById(ids.activity);
+        activityDocument.set('metadata.audit.marker', 'nested-set-preserved');
+        await activityDocument.save();
+        const savedActivity = await Activity.findById(ids.activity).lean();
+        assert.equal(savedActivity.metadata.audit.marker, 'nested-set-preserved',
+            'dotted-path document mutations must be persisted under their top-level model field');
+
         const nestedActivity = await Activity.findById(ids.activity)
             .populate('actor', 'userName email')
             .populate({
