@@ -205,11 +205,6 @@ const setupFastForwardRepo = async () => {
 
 before(async () => {
     await connectTestDB();
-    await User.deleteMany({});
-    await Repository.deleteMany({});
-    await PullRequest.deleteMany({});
-    await Activity.deleteMany({});
-    await Notification.deleteMany({});
     server = app.listen(0);
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -229,14 +224,10 @@ before(async () => {
 });
 
 after(async () => {
-    await User.deleteMany({});
-    await Repository.deleteMany({});
-    await PullRequest.deleteMany({});
-    await Activity.deleteMany({});
-    await Notification.deleteMany({});
     await dropDatabase();
     await disconnectTestDB();
-    server.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
     await fs.promises.rm(storageRoot, {
         recursive: true,
         force: true
@@ -244,11 +235,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-    await User.deleteMany({});
-    await Repository.deleteMany({});
-    await PullRequest.deleteMany({});
-    await Activity.deleteMany({});
-    await Notification.deleteMany({});
+    await dropDatabase();
 
     owner = await User.create({
         userName: "mergetestowner",

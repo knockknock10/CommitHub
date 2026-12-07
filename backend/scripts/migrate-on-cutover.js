@@ -1,0 +1,17 @@
+import { spawnSync } from 'node:child_process';
+
+if (process.env.POSTGRES_CUTOVER_ENABLED !== 'true') {
+    console.log('POSTGRES_CUTOVER_ENABLED is not true; skipping automatic production migrations.');
+    process.exit(0);
+}
+
+const result = spawnSync('npx', ['prisma', 'migrate', 'deploy'], {
+    stdio: 'inherit',
+    env: process.env
+});
+
+if (result.error) {
+    console.error('Unable to start Prisma migrations:', result.error.message);
+    process.exit(1);
+}
+if (result.status !== 0) process.exit(result.status ?? 1);

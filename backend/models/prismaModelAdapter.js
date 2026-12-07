@@ -95,15 +95,68 @@ function mapKey(key) {
     return key;
 }
 
+function isDescending(direction) {
+    return typeof direction === 'string'
+        ? ['desc', 'descending', '-1'].includes(direction.trim().toLowerCase())
+        : Number(direction) < 0;
+}
+
+function prismaSortDirection(direction) {
+    return isDescending(direction) ? 'desc' : 'asc';
+}
+
+function regexFilter(raw, options = {}) {
+    const source = raw instanceof RegExp ? raw.source : String(raw);
+    const flags = raw instanceof RegExp ? raw.flags : (options.$options || '');
+    if ([...flags].some((flag) => !['i', 'u', 'g', 'y', 'd'].includes(flag))) {
+        throw new TypeError('Unsupported regular-expression flags in PostgreSQL adapter');
+    }
+
+    const slash = String.fromCharCode(92);
+    const anchoredStart = source.startsWith('^');
+    let trailingSlashes = 0;
+    for (let index = source.length - 2; index >= 0 && source[index] === slash; index -= 1) {
+        trailingSlashes += 1;
+    }
+    const anchoredEnd = source.endsWith('$') && trailingSlashes % 2 === 0;
+    const body = source.slice(anchoredStart ? 1 : 0, anchoredEnd ? -1 : undefined);
+    const escapable = new Set([slash, '.', '^', '$', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/', '-']);
+    let literal = '';
+    for (let index = 0; index < body.length; index += 1) {
+        const char = body[index];
+        if (char === slash) {
+            const next = body[index + 1];
+            if (!next || !escapable.has(next)) {
+                throw new TypeError('Unsupported regular-expression escape in PostgreSQL adapter');
+            }
+            literal += next;
+            index += 1;
+            continue;
+        }
+        if ('.^$*+?()[]{}|'.includes(char)) {
+            throw new TypeError('Unsupported regular-expression operator in PostgreSQL adapter');
+        }
+        literal += char;
+    }
+
+    const filter = anchoredStart && anchoredEnd
+        ? { equals: literal }
+        : anchoredStart
+            ? { startsWith: literal }
+            : anchoredEnd
+                ? { endsWith: literal }
+                : { contains: literal };
+    if (flags.includes('i')) filter.mode = 'insensitive';
+    return filter;
+}
+
 const LIST_FIELDS = {
     User: new Set(['repositories', 'followedUsers', 'starRepo']),
     Repository: new Set(['branches'])
 };
 
 function convertCondition(field, condition, modelName, options = {}) {
-    if (condition instanceof RegExp) {
-        return { contains: condition.source, mode: condition.ignoreCase ? 'insensitive' : 'default' };
-    }
+    if (condition instanceof RegExp) return regexFilter(condition);
     if (Array.isArray(condition)) return { equals: normalize(condition) };
     if (!isPlainObject(condition)) {
         if (LIST_FIELDS[modelName]?.has(field)) return { has: normalize(condition) };
@@ -129,18 +182,9 @@ function convertCondition(field, condition, modelName, options = {}) {
             case '$lt': out.lt = value; break;
             case '$lte': out.lte = value; break;
             case '$exists': out[raw ? 'not' : 'equals'] = raw ? null : null; break;
-            case '$regex': {
-                const pattern = raw instanceof RegExp ? raw : String(raw);
-                const normalizedPattern = pattern.replace(/^\^/, '').replace(/\$$/, '');
-                const prefix = String(raw).startsWith('^');
-                const suffix = String(raw).endsWith('$');
-                const insensitive = condition.$options?.includes('i');
-                if (prefix && !suffix) out.startsWith = normalizedPattern;
-                else if (suffix && !prefix) out.endsWith = normalizedPattern;
-                else out.contains = normalizedPattern;
-                if (insensitive) out.mode = 'insensitive';
+            case '$regex':
+                Object.assign(out, regexFilter(raw, condition));
                 break;
-            }
             case '$not': out.not = convertCondition(field, raw, modelName, options); break;
             default:
                 if (!operator.startsWith('$')) out[mapKey(operator)] = convertCondition(operator, raw, modelName, options);
@@ -174,7 +218,11 @@ function projectionFields(projection, fields) {
     const excluded = tokens.filter((x) => x.startsWith('-')).map((x) => x.slice(1));
     const included = tokens.filter((x) => !x.startsWith('-'));
     if (included.length) return new Set(['_id', ...included]);
-    if (excluded.length) return new Set(fields.filter((x) => !excluded.includes(x) && !(excluded.includes('_id') && x === '_id')) .concat('_id'));
+    if (excluded.length) {
+        return new Set([...new Set([...fields, 'createdAt', 'updatedAt'])]
+            .filter((x) => !excluded.includes(x) && !(excluded.includes('_id') && x === '_id'))
+            .concat('_id'));
+    }
     return null;
 }
 
@@ -250,10 +298,10 @@ function sortRows(rows, sort) {
             const left = field === 'id' ? a._id : a[rawField];
             const right = field === 'id' ? b._id : b[rawField];
             if (left === right) continue;
-            if (left === null || left === undefined) return direction < 0 ? 1 : -1;
-            if (right === null || right === undefined) return direction < 0 ? -1 : 1;
+            if (left === null || left === undefined) return isDescending(direction) ? 1 : -1;
+            if (right === null || right === undefined) return isDescending(direction) ? -1 : 1;
             const result = left < right ? -1 : 1;
-            return direction < 0 ? -result : result;
+            return isDescending(direction) ? -result : result;
         }
         return 0;
     });
@@ -266,9 +314,54 @@ function plainRecord(row) {
     return { ...rest, _id: recordId === undefined ? undefined : String(recordId) };
 }
 
+function embeddedRecordId(record) {
+    return idOf(record?._id ?? record?.id);
+}
+
+function mergeConcurrentEmbeddedArray(originalRecords, currentRecords, desiredRecords) {
+    const original = Array.isArray(originalRecords) ? originalRecords : [];
+    const current = Array.isArray(currentRecords) ? currentRecords : [];
+    const desired = Array.isArray(desiredRecords) ? desiredRecords : [];
+    const originalById = new Map(original.map((record) => [embeddedRecordId(record), record]));
+    const desiredById = new Map(desired.map((record) => [embeddedRecordId(record), record]));
+
+    // Apply removals only to elements that existed in the writer's snapshot.
+    // Concurrently-added elements are not in originalById and are preserved.
+    const merged = current
+        .filter((record) => {
+            const recordId = embeddedRecordId(record);
+            return !originalById.has(recordId) || desiredById.has(recordId);
+        })
+        .map((record) => structuredClone(record));
+
+    for (const desiredRecord of desired) {
+        const recordId = embeddedRecordId(desiredRecord);
+        const originalRecord = originalById.get(recordId);
+        const currentIndex = merged.findIndex((record) => embeddedRecordId(record) === recordId);
+
+        if (!originalRecord) {
+            if (currentIndex === -1) merged.push(structuredClone(desiredRecord));
+            continue;
+        }
+
+        // Update only the embedded record changed by this writer. Other
+        // records appended by concurrent writers remain untouched.
+        if (JSON.stringify(originalRecord) !== JSON.stringify(desiredRecord) && currentIndex !== -1) {
+            merged[currentIndex] = structuredClone(desiredRecord);
+        }
+    }
+
+    return merged;
+}
+
 class PrismaDocument {
     constructor(adapter, record) {
         Object.defineProperty(this, '__adapter', { value: adapter, enumerable: false });
+        Object.defineProperty(this, '__originalRecord', {
+            value: structuredClone(record),
+            writable: true,
+            enumerable: false
+        });
         Object.assign(this, record);
         if (adapter.modelName === 'PullRequest') {
             if (Object.hasOwn(record, 'reviews')) this.reviews = createEmbeddedDocumentArray(this.reviews || []);
@@ -280,12 +373,26 @@ class PrismaDocument {
     set(pathOrValues, value) {
         if (isPlainObject(pathOrValues)) {
             for (const [path, nextValue] of Object.entries(pathOrValues)) {
-                if (path.includes('.')) setNestedValue(this, path, nextValue);
-                else this[path] = nextValue;
+                if (path.includes('.')) {
+                    const topLevel = path.split('.', 1)[0];
+                    if (!Object.hasOwn(this, topLevel)) {
+                        throw new TypeError('Cannot set nested path on unselected field: ' + topLevel);
+                    }
+                    setNestedValue(this, path, nextValue);
+                } else {
+                    this[path] = nextValue;
+                }
             }
         } else if (typeof pathOrValues === 'string') {
-            if (pathOrValues.includes('.')) setNestedValue(this, pathOrValues, value);
-            else this[pathOrValues] = value;
+            if (pathOrValues.includes('.')) {
+                const topLevel = pathOrValues.split('.', 1)[0];
+                if (!Object.hasOwn(this, topLevel)) {
+                    throw new TypeError('Cannot set nested path on unselected field: ' + topLevel);
+                }
+                setNestedValue(this, pathOrValues, value);
+            } else {
+                this[pathOrValues] = value;
+            }
         }
         return this;
     }
@@ -302,6 +409,7 @@ class PrismaDocument {
         const saved = await this.__adapter.saveDocument(this);
         for (const key of Object.keys(this)) delete this[key];
         Object.assign(this, saved);
+        this.__originalRecord = structuredClone(saved);
         if (this.__adapter.modelName === 'PullRequest') {
             if (Object.hasOwn(this, 'reviews')) this.reviews = createEmbeddedDocumentArray(this.reviews || []);
             if (Object.hasOwn(this, 'comments')) this.comments = createEmbeddedDocumentArray(this.comments || []);
@@ -486,11 +594,56 @@ export function createModelAdapter(modelName, fields) {
             return records.map((record) => byId.get(record.id)).filter(Boolean).map((record) => this.hydrate(record));
         },
         async saveDocument(document) {
+            const originalRecord = document.__originalRecord || {};
             const data = {};
             for (const field of fields) {
-                if (Object.hasOwn(document, field)) data[field] = normalizeModelField(modelName, field, document[field]);
+                if (!Object.hasOwn(document, field)) continue;
+                const nextValue = normalizeModelField(modelName, field, document[field]);
+                const originalValue = Object.hasOwn(originalRecord, field)
+                    ? normalizeModelField(modelName, field, originalRecord[field])
+                    : undefined;
+                if (!Object.hasOwn(originalRecord, field) || JSON.stringify(nextValue) !== JSON.stringify(originalValue)) {
+                    data[field] = nextValue;
+                }
             }
-            const updated = await delegate().update({ where: { id: idOf(document._id) }, data: { ...data, updatedAt: new Date() } });
+
+            if (modelName === 'PullRequest' && ['reviews', 'comments'].some((field) => Object.hasOwn(data, field))) {
+                const documentId = idOf(document._id);
+                return prisma.$transaction(async (tx) => {
+                    // Lock the parent row before merging JSONB DocumentArrays.
+                    // A second writer waits, reads the first writer's result,
+                    // and appends/edits only its own embedded records.
+                    await tx.$queryRaw`SELECT "id" FROM "pull_requests" WHERE "id" = ${documentId} FOR UPDATE`;
+                    const current = await tx.pullRequest.findUnique({ where: { id: documentId } });
+                    if (!current) throw new Error(`PullRequest ${documentId} no longer exists`);
+
+                    for (const field of ['reviews', 'comments']) {
+                        if (!Object.hasOwn(data, field)) continue;
+                        data[field] = mergeConcurrentEmbeddedArray(
+                            originalRecord[field] || [],
+                            current[field] || [],
+                            data[field] || []
+                        );
+                    }
+
+                    const updated = await tx.pullRequest.update({
+                        where: { id: documentId },
+                        data: { ...data, updatedAt: new Date() }
+                    });
+                    return plainRecord(updated);
+                }, { maxWait: 10000, timeout: 30000 });
+            }
+
+            if (Object.keys(data).length === 0) {
+                const current = await delegate().findUnique({ where: { id: idOf(document._id) } });
+                if (!current) throw new Error(`${modelName} ${idOf(document._id)} no longer exists`);
+                return plainRecord(current);
+            }
+
+            const updated = await delegate().update({
+                where: { id: idOf(document._id) },
+                data: { ...data, updatedAt: new Date() }
+            });
             return plainRecord(updated);
         },
         toPrismaData(input) {
@@ -515,7 +668,7 @@ export function createModelAdapter(modelName, fields) {
                 where,
                 skip: query.offset || 0,
                 take: query.take,
-                orderBy: query.order ? Object.entries(query.order).map(([k, v]) => ({ [mapKey(k)]: v < 0 ? 'desc' : 'asc' })) : undefined
+                orderBy: query.order ? Object.entries(query.order).map(([k, v]) => ({ [mapKey(k)]: prismaSortDirection(v) })) : undefined
             });
             return rows.map(plainRecord);
         },
@@ -556,6 +709,9 @@ export function createModelAdapter(modelName, fields) {
                 for (const item of nested) {
                     const nestedPath = typeof item === 'string' ? item : item.path;
                     if (nestedPath && MODEL_CONFIG[relation.model]?.relations?.[nestedPath]) {
+                        // Select only the scalar foreign-key column here.
+                        // populateRecords performs a second query using the
+                        // nested projection, which excludes private fields.
                         select[nestedPath === '_id' ? 'id' : nestedPath] = true;
                     }
                 }

@@ -5,7 +5,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 const targetDatabaseUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 const prismaAdapter = new PrismaPg({ connectionString: targetDatabaseUrl, max: 3, connectionTimeoutMillis: 10000 });
 const prisma = new PrismaClient({ adapter: prismaAdapter });
-const BATCH_SIZE = Number.parseInt(process.env.MIGRATION_BATCH_SIZE || '100', 10);
+const rawBatchSize = process.env.MIGRATION_BATCH_SIZE || '100';
+if (!/^[1-9][0-9]*$/.test(rawBatchSize)) {
+  throw new Error('MIGRATION_BATCH_SIZE must be a positive integer between 1 and 10000.');
+}
+const BATCH_SIZE = Number(rawBatchSize);
+if (!Number.isSafeInteger(BATCH_SIZE) || BATCH_SIZE > 10000) {
+  throw new Error('MIGRATION_BATCH_SIZE must be a positive integer between 1 and 10000.');
+}
 let mongoDb;
 let mongoClient;
 const sourceCollection = (definition) => mongoDb.collection(definition.sourceCollection);
@@ -26,7 +33,7 @@ const models = {
   organization_memberships: { sourceCollection: 'organizationmemberships', target: 'organizationMembership', fields: ['organization', 'user', 'role'] },
   teams: { sourceCollection: 'teams', target: 'team', fields: ['name', 'organization', 'description', 'createdBy'] },
   team_memberships: { sourceCollection: 'teammemberships', target: 'teamMembership', fields: ['team', 'user', 'role'] },
-  team_repo_permissions: { sourceCollection: 'teamreppermissions', target: 'teamRepoPermission', fields: ['repository', 'team', 'role'] },
+  team_repo_permissions: { sourceCollection: 'teamrepopermissions', target: 'teamRepoPermission', fields: ['repository', 'team', 'role'] },
   activities: { sourceCollection: 'activities', target: 'activity', fields: ['actor', 'type', 'repository', 'issue', 'pullRequest', 'tag', 'release', 'commitId', 'metadata'] },
   notifications: { sourceCollection: 'notifications', target: 'notification', fields: ['recipient', 'actor', 'type', 'repository', 'issue', 'pullRequest', 'comment', 'release', 'read', 'message'] },
 };
@@ -35,17 +42,17 @@ function isObjectId(value) {
   return value && typeof value === 'object' && typeof value.toHexString === 'function';
 }
 
-function jsonSafe(value) {
+function normalizeValue(value, { json = false } = {}) {
   if (value === null || value === undefined) return value;
-  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Date) return json ? value.toISOString() : value;
   if (isObjectId(value)) return value.toHexString();
   if (Buffer.isBuffer(value)) return value.toString('base64');
-  if (Array.isArray(value)) return value.map(jsonSafe);
+  if (Array.isArray(value)) return value.map((item) => normalizeValue(item, { json }));
   if (typeof value === 'object') {
     if (typeof value.toString === 'function' && value._bsontype && value._bsontype !== 'ObjectId') {
       return value.toString();
     }
-    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, jsonSafe(child)]));
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, normalizeValue(child, { json })]));
   }
   return value;
 }
@@ -56,18 +63,46 @@ function idString(value, fieldName = '_id') {
   throw new Error(`Invalid or missing ${fieldName}; expected a Mongo ObjectId or 24-character string`);
 }
 
-function mapDocument(document, fields, { defer = [] } = {}) {
+const JSON_FIELDS = {
+  pullRequest: new Set(['reviews', 'comments']),
+  activity: new Set(['metadata']),
+};
+const ARRAY_FIELDS = {
+  user: new Set(['repositories', 'followedUsers', 'starRepo']),
+  repository: new Set(['branches']),
+};
+
+function sourceDate(value, fieldName, documentId) {
+  if (value === null || value === undefined) {
+    throw new Error(`Source document ${documentId} is missing required ${fieldName} timestamp.`);
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`Source document ${documentId} has an invalid ${fieldName} timestamp.`);
+  }
+  return date;
+}
+
+function mapDocument(document, definition, { defer = [] } = {}) {
+  const { fields, target } = definition;
   const id = idString(document._id);
   const data = { id };
   for (const field of fields) {
     if (defer.includes(field)) {
       data[field] = null;
     } else if (document[field] !== undefined) {
-      data[field] = jsonSafe(document[field]);
+      // Mongoose defaults these arrays to empty and controllers treat them as
+      // empty. Normalize explicit null legacy values to PostgreSQL's
+      // non-nullable array contract instead of aborting a whole collection.
+      if (ARRAY_FIELDS[target]?.has(field) && document[field] === null) {
+        data[field] = [];
+      } else {
+        data[field] = normalizeValue(document[field], { json: JSON_FIELDS[target]?.has(field) === true });
+      }
     }
   }
-  const createdAt = document.createdAt instanceof Date ? document.createdAt : new Date();
-  const updatedAt = document.updatedAt instanceof Date ? document.updatedAt : createdAt;
+  const createdAt = sourceDate(document.createdAt, 'createdAt', id);
+  const updatedAt = sourceDate(document.updatedAt, 'updatedAt', id);
   data.createdAt = createdAt;
   data.updatedAt = updatedAt;
   return data;
@@ -93,7 +128,7 @@ async function importCollection(tableName, definition, { deferFields = [] } = {}
   let batch = [];
   const flush = async () => {
     if (!batch.length) return;
-    const mapped = batch.map((document) => mapDocument(document, definition.fields, { defer: deferFields }));
+    const mapped = batch.map((document) => mapDocument(document, definition, { defer: deferFields }));
     await delegate.createMany({ data: mapped, skipDuplicates: true });
     await verifyIds(delegate, mapped.map((item) => item.id), tableName);
     scanned += mapped.length;
@@ -116,10 +151,53 @@ async function restoreDeferredRelations(tableName, definition, fieldName) {
   for await (const document of cursor) {
     const id = idString(document._id);
     const value = idString(document[fieldName], fieldName);
-    await prisma[definition.target].update({ where: { id }, data: { [fieldName]: value } });
+    await prisma[definition.target].update({ where: { id }, data: { [fieldName]: value, updatedAt: sourceDate(document.updatedAt, 'updatedAt', id) } });
     updated += 1;
   }
   return { tableName, relation: fieldName, restored: updated };
+}
+
+async function verifyUserArrayReferences() {
+  const users = await prisma.user.findMany({
+    select: { id: true, repositories: true, followedUsers: true, starRepo: true }
+  });
+  const referenceSets = {
+    repositories: new Set(users.flatMap((user) => user.repositories || [])),
+    starRepo: new Set(users.flatMap((user) => user.starRepo || [])),
+    followedUsers: new Set(users.flatMap((user) => user.followedUsers || []))
+  };
+  const missing = [];
+
+  for (const field of ['repositories', 'starRepo', 'followedUsers']) {
+    const target = field === 'followedUsers' ? prisma.user : prisma.repository;
+    const values = [...referenceSets[field]];
+    const existing = new Set();
+    for (let offset = 0; offset < values.length; offset += 500) {
+      const batch = values.slice(offset, offset + 500);
+      const rows = await target.findMany({
+        where: { id: { in: batch } },
+        select: { id: true }
+      });
+      for (const row of rows) existing.add(row.id);
+    }
+    const missingIds = values.filter((value) => !existing.has(value));
+    if (missingIds.length) {
+      missing.push({ field, missingCount: missingIds.length, sampleIds: missingIds.slice(0, 10) });
+    }
+  }
+
+  if (missing.length) {
+    throw new Error(
+      'Dangling user array references must be reconciled before cutover: ' +
+      JSON.stringify(missing)
+    );
+  }
+  return {
+    checkedUsers: users.length,
+    references: Object.fromEntries(
+      Object.entries(referenceSets).map(([field, values]) => [field, values.size])
+    )
+  };
 }
 
 async function main() {
@@ -172,9 +250,11 @@ async function main() {
     if (targetCount !== sourceCount) discrepancies.push({ table, sourceCount, targetCount });
   }
   if (discrepancies.length) {
-    throw new Error(`Row-count verification failed: ${JSON.stringify(discrepancies)}`);
+    throw new Error('Row-count verification failed: ' + JSON.stringify(discrepancies));
   }
 
+  const arrayReferenceValidation = await verifyUserArrayReferences();
+  console.log('User array-reference verification passed:', JSON.stringify(arrayReferenceValidation));
   console.log('Migration completed. Processed rows:', JSON.stringify(results));
   console.log('Restored self-relations:', JSON.stringify(restored));
   console.log('Target count verification passed for all 17 collections.');

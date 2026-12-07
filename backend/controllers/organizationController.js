@@ -155,6 +155,11 @@ export const addOrganizationMember = async (req, res) => {
                     message: "Valid user ID is required"
                 });
             }
+            userId = userId.toLowerCase();
+            const targetUser = await User.findById(userId);
+            if (!targetUser) {
+                return res.status(404).json({ message: "User not found" });
+            }
         } else if (userName) {
             const user = await User.findOne({ userName: userName.trim() });
             if (!user) {

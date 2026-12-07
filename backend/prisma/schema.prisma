@@ -104,7 +104,7 @@ model PullRequest {
 
   repositoryRecord       Repository      @relation("PullRequestRepository", fields: [repository], references: [id], onDelete: Cascade)
   sourceRepositoryRecord Repository?     @relation("PullRequestSourceRepository", fields: [sourceRepository], references: [id], onDelete: SetNull)
-  authorUser             User            @relation("PullRequestAuthor", fields: [author], references: [id], onDelete: Cascade)
+  authorUser             User            @relation("PullRequestAuthor", fields: [author], references: [id], onDelete: Restrict)
   mergedByUser           User?           @relation("PullRequestMergedBy", fields: [mergedBy], references: [id], onDelete: SetNull)
   reviewComments         ReviewComment[]
   activities             Activity[]
@@ -113,6 +113,7 @@ model PullRequest {
   @@unique([repository, number])
   @@index([repository, status, number(sort: Desc)])
   @@index([repository, sourceRepository, sourceBranch, targetBranch, status])
+  @@index([author])
   @@map("pull_requests")
 }
 
@@ -136,6 +137,7 @@ model Issue {
   notifications    Notification[]
 
   @@index([repository, status, createdAt(sort: Desc)])
+  @@index([assignee])
   @@map("issues")
 }
 
@@ -212,6 +214,8 @@ model Activity {
   @@index([repository, createdAt(sort: Desc)])
   @@index([actor, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
+  @@index([issue])
+  @@index([pullRequest])
   @@map("activities")
 }
 
@@ -240,6 +244,8 @@ model Notification {
 
   @@index([recipient, createdAt(sort: Desc)])
   @@index([recipient, read])
+  @@index([repository])
+  @@index([actor])
   @@map("notifications")
 }
 
@@ -254,10 +260,11 @@ model Collaborator {
 
   repositoryRecord Repository @relation(fields: [repository], references: [id], onDelete: Cascade)
   userRecord       User       @relation("CollaboratorUser", fields: [user], references: [id], onDelete: Cascade)
-  inviter          User       @relation("CollaboratorInvitedBy", fields: [invitedBy], references: [id], onDelete: Cascade)
+  inviter          User       @relation("CollaboratorInvitedBy", fields: [invitedBy], references: [id], onDelete: Restrict)
 
   @@unique([repository, user])
   @@index([user, repository])
+  @@index([invitedBy])
   @@map("collaborators")
 }
 
@@ -326,7 +333,7 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  ownerUser    User                     @relation("OrganizationOwner", fields: [owner], references: [id], onDelete: Cascade)
+  ownerUser    User                     @relation("OrganizationOwner", fields: [owner], references: [id], onDelete: Restrict)
   repositories Repository[]
   memberships  OrganizationMembership[]
   teams        Team[]
@@ -361,11 +368,12 @@ model Team {
   updatedAt    DateTime @updatedAt
 
   organizationRecord    Organization         @relation(fields: [organization], references: [id], onDelete: Cascade)
-  creator               User                 @relation("TeamCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  creator               User                 @relation("TeamCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   memberships           TeamMembership[]
   repositoryPermissions TeamRepoPermission[]
 
   @@unique([organization, name])
+  @@index([createdBy])
   @@map("teams")
 }
 

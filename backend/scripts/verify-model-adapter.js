@@ -2,6 +2,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import prisma from '../config/prisma.js';
+import { assertDisposableTestDatabase } from '../config/testDatabaseGuard.js';
 import User from '../models/userModel.js';
 import Repository from '../models/repoModel.js';
 import PullRequest from '../models/pullRequestModel.js';
@@ -11,12 +12,13 @@ import Activity from '../models/activityModel.js';
 import BranchProtection from '../models/branchProtectionModel.js';
 
 const id = () => crypto.randomBytes(12).toString('hex');
-const ids = { user: id(), repository: id(), pullRequest: id(), issue: id(), activity: id(), comment: id() };
+const ids = { user: id(), sortedUser: id(), repository: id(), pullRequest: id(), issue: id(), activity: id(), comment: id() };
 const prefix = `adapter_${ids.user}`;
 
 async function main() {
-    if (process.env.NODE_ENV !== 'test') {
-        throw new Error('This write test is only allowed with NODE_ENV=test against a disposable PostgreSQL database.');
+    assertDisposableTestDatabase();
+    if (process.env.COMMIT_HUB_ALLOW_DISPOSABLE_DB_TESTS !== '1') {
+        throw new Error('Set COMMIT_HUB_ALLOW_DISPOSABLE_DB_TESTS=1 to opt into adapter verification writes on the dedicated local test database.');
     }
 
     try {
@@ -31,6 +33,20 @@ async function main() {
             starRepo: []
         });
         assert.equal(user._id, ids.user, 'create must preserve explicit ObjectId-compatible IDs');
+
+        await User.create({
+            _id: ids.sortedUser,
+            userName: `${prefix}_newest`,
+            name: 'Sort verification',
+            email: `${ids.sortedUser}@adapter.invalid`,
+            password: 'test-hash',
+            createdAt: new Date('2999-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2999-01-01T00:00:00.000Z')
+        });
+        const sortedUsers = await User.find({ _id: { $in: [ids.user, ids.sortedUser] } })
+            .sort({ createdAt: 'desc' }).lean();
+        assert.equal(sortedUsers[0]._id, ids.sortedUser,
+            'string desc sort direction must return newer records first');
 
         const repository = await Repository.create({
             _id: ids.repository,
@@ -65,12 +81,16 @@ async function main() {
             { _id: ids.user },
             { $addToSet: { starRepo: ids.repository } }
         );
+        const beforeDuplicateStar = await User.findById(ids.user).select('updatedAt').lean();
         const duplicateStar = await User.collection.updateOne(
             { _id: ids.user },
             { $addToSet: { starRepo: ids.repository } }
         );
+        const afterDuplicateStar = await User.findById(ids.user).select('updatedAt').lean();
         assert.equal(firstStar.modifiedCount, 1, 'raw collection update must report the first change');
-        assert.equal(duplicateStar.modifiedCount, 0, 'raw collection update must not bump timestamps for no-op addToSet');
+        assert.equal(duplicateStar.modifiedCount, 0, 'raw collection update must not report a no-op addToSet');
+        assert.equal(new Date(afterDuplicateStar.updatedAt).getTime(), new Date(beforeDuplicateStar.updatedAt).getTime(),
+            'a no-op addToSet must not bump updatedAt');
 
         const concurrentRepositoryId = id();
         const concurrentStarResults = await Promise.all(Array.from({ length: 5 }, () =>
@@ -95,6 +115,10 @@ async function main() {
         ).select('-password');
         assert.equal(selectedUser.bio, 'updated through findByIdAndUpdate');
         assert.equal(Object.hasOwn(selectedUser, 'password'), false, 'select exclusion must not leak password hashes');
+        assert.ok(selectedUser.createdAt instanceof Date || selectedUser.createdAt,
+            'negative projections must retain createdAt');
+        assert.ok(selectedUser.updatedAt instanceof Date || selectedUser.updatedAt,
+            'negative projections must retain updatedAt');
 
         const caseInsensitive = await User.findOne({ email: `${ids.user}@ADAPTER.INVALID` })
             .collation({ locale: 'en', strength: 2 });
@@ -102,6 +126,14 @@ async function main() {
 
         const matchingUsers = await User.find({ userName: { $regex: '^ADAPTER_', $options: 'i' } }).lean();
         assert.ok(matchingUsers.some((item) => item._id === ids.user), 'regex search should map to a case-insensitive prefix query');
+        const regexObjectMatch = await User.find({ email: new RegExp("\\.invalid$") }).lean();
+        assert.ok(regexObjectMatch.some((item) => item._id === ids.user),
+            'RegExp objects with escaped literals and a suffix anchor must map to the equivalent SQL filter');
+        await assert.rejects(
+            () => User.find({ userName: /^adapter.+/i }).lean(),
+            /Unsupported regular-expression operator/,
+            'unsupported regex operators must fail explicitly instead of silently returning incorrect matches'
+        );
 
         await PullRequest.create({
             _id: ids.pullRequest,
@@ -119,6 +151,16 @@ async function main() {
             .populate('comments.author', 'userName email');
         assert.equal(populatedPullRequest.reviews[0].reviewer.userName, prefix);
         assert.equal(populatedPullRequest.comments[0].author.userName, prefix);
+        const nestedOwnerPopulation = await PullRequest.findById(ids.pullRequest)
+            .populate({
+                path: 'repository',
+                select: 'name',
+                populate: { path: 'owner', select: 'userName' }
+            });
+        assert.equal(nestedOwnerPopulation.repository.name, 'adapter-verification');
+        assert.equal(nestedOwnerPopulation.repository.owner.userName, prefix);
+        assert.equal(Object.hasOwn(nestedOwnerPopulation.repository.owner, 'password'), false,
+            'nested population must never expose User.password');
         const reviewId = populatedPullRequest.reviews[0]._id;
         assert.equal(populatedPullRequest.reviews.id(reviewId).state, 'approved', 'embedded review arrays must support Mongoose-style id lookup');
         populatedPullRequest.reviews.push({ reviewer: ids.user, state: 'commented', comment: 'new review', reviewedCommit: 'abc123' });
@@ -139,14 +181,36 @@ async function main() {
             'multiple nested includes from one JSONB column must be merged');
         assert.equal(projectedMultipleReviewFields.reviews[0].reviewer, ids.user,
             'all requested nested fields must survive a combined projection');
-        assert.equal(projectedMultipleReviewFields.reviews[0].comment, undefined,
+        assert.equal(projectedMultipleReviewFields.reviews[1].comment, undefined,
             'combined nested projections must omit unrequested embedded fields');
+
+        const unselectedReviews = await PullRequest.findById(ids.pullRequest).select('-reviews');
+        assert.throws(
+            () => unselectedReviews.set('reviews.0.state', 'approved'),
+            /unselected field: reviews/,
+            'nested writes must not replace an unselected JSONB column with a partial value'
+        );
 
         const excludedReviewField = await PullRequest.findById(ids.pullRequest).select('-reviews.reviewer');
         assert.equal(excludedReviewField.reviews[0].reviewer, undefined,
             'nested exclusion projections must remove the requested embedded field');
         assert.equal(excludedReviewField.reviews[0].state, 'approved',
             'nested exclusions must preserve the remaining embedded fields');
+
+        const concurrentWriterA = await PullRequest.findById(ids.pullRequest);
+        const concurrentWriterB = await PullRequest.findById(ids.pullRequest);
+        concurrentWriterA.reviews.push({ reviewer: ids.user, state: 'changes_requested', comment: 'writer A' });
+        concurrentWriterB.reviews.push({ reviewer: ids.user, state: 'commented', comment: 'writer B' });
+        concurrentWriterA.comments.push({ author: ids.user, content: 'concurrent comment A' });
+        concurrentWriterB.comments.push({ author: ids.user, content: 'concurrent comment B' });
+        await Promise.all([concurrentWriterA.save(), concurrentWriterB.save()]);
+        const afterConcurrentSaves = await PullRequest.findById(ids.pullRequest).lean();
+        assert.ok(afterConcurrentSaves.reviews.some((review) => review.comment === 'writer A'));
+        assert.ok(afterConcurrentSaves.reviews.some((review) => review.comment === 'writer B'),
+            'concurrent review appends must not overwrite each other');
+        assert.ok(afterConcurrentSaves.comments.some((comment) => comment.content === 'concurrent comment A'));
+        assert.ok(afterConcurrentSaves.comments.some((comment) => comment.content === 'concurrent comment B'),
+            'concurrent comment appends must not overwrite each other');
 
         await Issue.create({
             _id: ids.issue,
@@ -206,15 +270,28 @@ async function main() {
         assert.equal(await User.exists({ _id: ids.user }) !== null, true);
         console.log('Prisma model adapter verification passed: CRUD, document mutation/deletion, filters, collation, regex, JSON projections, atomic counters/arrays, $each, aggregation, upsert, and nested populate.');
     } finally {
-        await prisma.notification.deleteMany({ where: { repository: ids.repository } });
-        await prisma.activity.deleteMany({ where: { id: ids.activity } });
-        await prisma.branchProtection.deleteMany({ where: { repository: ids.repository } });
-        await prisma.comment.deleteMany({ where: { id: ids.comment } });
-        await prisma.issue.deleteMany({ where: { id: ids.issue } });
-        await prisma.pullRequest.deleteMany({ where: { id: ids.pullRequest } });
-        await prisma.repository.deleteMany({ where: { id: ids.repository } });
-        await prisma.user.deleteMany({ where: { id: ids.user } });
-        await prisma.$disconnect();
+        const cleanupSteps = [
+            ['notifications', () => prisma.notification.deleteMany({ where: { repository: ids.repository } })],
+            ['activities', () => prisma.activity.deleteMany({ where: { id: ids.activity } })],
+            ['branch protections', () => prisma.branchProtection.deleteMany({ where: { repository: ids.repository } })],
+            ['comments', () => prisma.comment.deleteMany({ where: { id: ids.comment } })],
+            ['issues', () => prisma.issue.deleteMany({ where: { id: ids.issue } })],
+            ['pull requests', () => prisma.pullRequest.deleteMany({ where: { id: ids.pullRequest } })],
+            ['repositories', () => prisma.repository.deleteMany({ where: { id: ids.repository } })],
+            ['users', () => prisma.user.deleteMany({ where: { id: { in: [ids.user, ids.sortedUser] } } })]
+        ];
+        for (const [label, cleanup] of cleanupSteps) {
+            try {
+                await cleanup();
+            } catch (error) {
+                console.error(`Adapter verification cleanup failed for ${label}:`, error.message);
+            }
+        }
+        try {
+            await prisma.$disconnect();
+        } catch (error) {
+            console.error('Adapter verification Prisma disconnect failed:', error.message);
+        }
     }
 }
 

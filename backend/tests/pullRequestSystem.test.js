@@ -1064,6 +1064,21 @@ describe("pull request reviews", () => {
 
         const stored = await PullRequest.findOne({ repository: repo._id, number });
         assert.equal(stored.reviews.id(original.id).state, "approved");
+        const updatedAtBeforeNoOp = stored.reviews.id(original.id).updatedAt;
+        const noOpUpdate = await prReviewUpdateRequest(
+            repo,
+            number,
+            original.id,
+            { state: "approved", comment: "looks good now" },
+            otherToken
+        );
+        assert.equal(noOpUpdate.status, 200);
+        const afterNoOp = await PullRequest.findOne({ repository: repo._id, number });
+        assert.equal(
+            new Date(afterNoOp.reviews.id(original.id).updatedAt).getTime(),
+            new Date(updatedAtBeforeNoOp).getTime(),
+            "a no-op review update must not bump updatedAt"
+        );
     });
 });
 

@@ -15,7 +15,7 @@ export const authorizeRepository = async (req, res, writeOperation) => {
         return null;
     }
 
-    const repository = await Repository.findById(id);
+    const repository = await Repository.findById(id.toLowerCase());
 
     if (!repository) {
         res.status(404).json({
@@ -124,7 +124,7 @@ export const authorizeRepositoryPermission = async (req, res, permission) => {
         return null;
     }
 
-    const repository = await Repository.findById(id);
+    const repository = await Repository.findById(id.toLowerCase());
 
     if (!repository) {
         res.status(404).json({
