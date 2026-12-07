@@ -2,7 +2,7 @@
 
 ## Decision
 
-Move CommitHub's application data from MongoDB/Mongoose to PostgreSQL, hosted on Neon Free initially, with Prisma as the data-access layer.
+Move CommitHub's application data from MongoDB/Mongoose to PostgreSQL, hosted on Neon Free initially, with Prisma ORM 7 and the PostgreSQL driver adapter as the data-access layer.
 
 This is a cost-conscious hobby/demo deployment, not an always-on production SLA. Neon's Free compute scales to zero after five minutes of inactivity and wakes on the next connection. The current published Free allowance is 1 GB storage and 100 CU-hours per project per month. The application must tolerate a cold connection and should not rely on synthetic keep-alive traffic.
 
@@ -88,10 +88,10 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Four checked-in SQL migrations are deployed to the linked Neon branch.
 - CI uses a disposable PostgreSQL 17 service and applies migrations before tests.
 
-### Phase 2 — data-access migration (compatibility adapter implemented; CI verification required)
+### Phase 2 — data-access migration (implemented; local PostgreSQL suite passed)
 
 - Replace all 17 Mongoose model registrations with Prisma-backed adapters, migrate ObjectId validation to string-ID validation, and remove the Mongoose dependency from the backend. Controllers/services/realtime continue using the familiar model facade while the adapter translates it to Prisma.
-- Use Prisma transactions for operations that currently rely on multiple writes or counters (for example PR numbering, notifications/activity creation, and membership changes).
+- Use PostgreSQL atomic increments for counters and conditional array operations for starring/following/branch metadata. Multi-row business workflows still require an explicit transaction review when changing their write sequence; do not assume every controller side effect is one transaction.
 - Preserve API response shape, including string `_id` values, populated user/repository fields, pagination, sorting, and error semantics.
 - Preserve case-insensitive email lookup and uniqueness behavior.
 - Keep Git filesystem/object operations outside the relational transaction boundary.
@@ -101,19 +101,19 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Build an explicit, idempotent migration command that reads MongoDB using a one-time `MONGO_SOURCE_URI` and writes to PostgreSQL using `DATABASE_URL`.
 - Copy parent records before dependent records and preserve original ObjectId strings and timestamps.
 - Preserve embedded pull-request reviews/comments as JSONB while retaining their embedded IDs and timestamps, avoiding a response-shape change during the first cutover.
-- Convert user arrays into relation rows.
-- Batch writes and use upserts so interrupted transfers can be safely resumed.
-- Produce a migration report with source/target counts, orphan checks, duplicate/constraint failures, and per-table status. Never log passwords, tokens, or full connection strings.
+- Preserve the existing user arrays as PostgreSQL `TEXT[]` fields in the first cutover to keep controller/API behavior unchanged.
+- Batch writes with duplicate-safe inserts, defer self-references, and verify every source ID so interrupted transfers can be rerun without duplicate records.
+- Produce per-table source/target counts and fail on missing IDs, foreign-key violations, duplicate/constraint failures, or row-count mismatches. Never log passwords, tokens, or full connection strings.
 
-### Phase 4 — verification (in progress)
+### Phase 4 — verification (local PostgreSQL suite passed; CI run pending)
 
-- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification; CI must pass before cutover.
+- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 611 backend integration tests across the 22 test files; the latest GitHub Actions run must also pass before merge/cutover.
 - Add parity tests for auth, repositories, issues, pull requests, reviews, comments, collaborators, organizations, teams, permissions, notifications, activity, tags, and releases.
 - Verify all foreign keys, unique constraints, case-insensitive email behavior, and transaction rollback.
 - Compare per-table row counts and sampled records before cutover.
 - Confirm Git repository data and object storage are unaffected.
 
-### Phase 5 — controlled cutover (not started)
+### Phase 5 — controlled cutover (waiting on source access and data reconciliation)
 
 - Take a final MongoDB backup/export.
 - Briefly freeze application writes, run the final incremental/full idempotent import, and validate counts.
@@ -121,9 +121,9 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Deploy, then verify readiness, signup/login, repository CRUD, PR/review flows, permissions, notifications, realtime events, and Git operations.
 - Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted.
 
-### Phase 6 — cleanup (runtime Mongoose removal is implemented on this branch; final operational cleanup pending cutover)
+### Phase 6 — cleanup (runtime Mongoose removal implemented; final operational cleanup pending cutover)
 
-- Remove Mongoose dependencies, Mongo connection code, Mongo-only tests/configuration, and `MONGO_URI` requirement only after successful cutover.
+- Remove the retained `MONGO_URI` source-import variable, importer and MongoDB operational references only after successful import, cutover and rollback-window expiry. The live backend no longer depends on Mongoose or MongoDB.
 - Update README, deployment docs, seed scripts, and environment examples.
 - Retain a documented rollback window and archive the final export securely.
 
@@ -139,4 +139,4 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 
 ## Exit criteria
 
-The migration is complete only when the converted backend and full integration suite pass against PostgreSQL, all source MongoDB data is imported and reconciled, the deployed API is cut over and its auth/collaboration/Git flows are verified, and MongoDB is no longer required at runtime. The current branch does not claim data import or production cutover.
+The migration is complete only when the converted backend and full integration suite pass against PostgreSQL, all source MongoDB data is imported and reconciled, the deployed API is cut over and its auth/collaboration/Git flows are verified, and MongoDB is no longer required at runtime. The current branch does not claim data import or production cutover. Prisma 7.10.1 is supported; Prisma 6 support ended on 19 November 2026, so the migration branch uses Prisma 7 with the PostgreSQL driver adapter and an explicit Prisma config.

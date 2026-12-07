@@ -203,6 +203,14 @@ const prCommentRequest = (repository, number, body, token) =>
         token
     );
 
+const prReviewUpdateRequest = (repository, number, reviewId, body, token) =>
+    jsonRequest(
+        `/api/repositories/${repository._id}/pull-requests/${number}/reviews/${reviewId}`,
+        "PATCH",
+        body,
+        token
+    );
+
 const prMergeRequest = (repository, number, token) =>
     jsonRequest(
         `/api/repositories/${repository._id}/pull-requests/${number}/merge`,
@@ -1020,6 +1028,42 @@ describe("pull request reviews", () => {
             stored.reviews[0].reviewer.toString(),
             other._id.toString()
         );
+    });
+
+
+    it("allows the original reviewer to update an embedded review by its generated id", async () => {
+        const repo = await setupFastForwardRepo();
+        const created = await openPullRequest(repo);
+        const number = (await created.json()).number;
+        const submitted = await prReviewRequest(
+            repo,
+            number,
+            { state: "commented", comment: "initial review" },
+            otherToken
+        );
+        assert.equal(submitted.status, 201);
+        const original = await submitted.json();
+        assert.match(original.id, /^[a-f0-9]{24}$/);
+        assert.ok(original.createdAt);
+        assert.ok(original.updatedAt);
+
+        const revised = await prReviewUpdateRequest(
+            repo,
+            number,
+            original.id,
+            { state: "approved", comment: "looks good now" },
+            otherToken
+        );
+        assert.equal(revised.status, 200);
+        const revisedBody = await revised.json();
+        assert.equal(revisedBody.id, original.id, "review identity must be preserved across updates");
+        assert.equal(revisedBody.state, "approved");
+        assert.equal(revisedBody.comment, "looks good now");
+        assert.equal(revisedBody.reviewer.userName, "otheruser");
+        assert.ok(revisedBody.updatedAt);
+
+        const stored = await PullRequest.findOne({ repository: repo._id, number });
+        assert.equal(stored.reviews.id(original.id).state, "approved");
     });
 });
 
