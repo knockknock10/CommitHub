@@ -4,8 +4,10 @@ services:
     runtime: node
     plan: free
     region: virginia
-    buildCommand: cd backend && npm ci --omit=dev
-    startCommand: cd backend && npm start
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
