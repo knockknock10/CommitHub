@@ -5,11 +5,11 @@
 - Neon project `frosty-frog-80214999`, production branch, is linked in the local workspace.
 - PostgreSQL schema is deployed through four checked-in Prisma migrations; the linked Neon production branch reports the migration history up to date.
 - Prisma ORM 7.10.1 is used with `@prisma/adapter-pg`; the vulnerable pinned `effect@3.20.0` CLI dependency is overridden to the patched `3.22.1`; the CLI reads `DATABASE_URL_UNPOOLED` from `prisma.config.ts`, while the live application uses the pooled `DATABASE_URL`.
-- Prisma Client is generated in `backend/generated/prisma` during install. Node.js 22.18 or newer is required for the generated TypeScript client.
+- Prisma Client is generated in `backend/generated/prisma` during install. Node.js 22.18 or newer is required for the generated TypeScript client; Render and backend CI are pinned to Node 24.22.1.
 - The schema has 17 application tables, matching the 17 persisted Mongoose models.
 - IDs remain 24-character strings so Mongo ObjectIds can be retained without changing API/JWT identifiers.
 - `DATABASE_URL` is pooled and intended for application traffic; `DATABASE_URL_UNPOOLED` is direct and intended for schema migrations and bulk data transfer.
-- The backend runtime is Prisma/PostgreSQL-only: it requires `DATABASE_URL`, uses `DATABASE_URL_UNPOOLED` for schema migration commands, and has no Mongoose dependency. Render has both Neon URLs staged, while the existing `MONGO_URI` is retained for the one-time source import. `POSTGRES_CUTOVER_ENABLED=false` is explicitly set in Render; the converted production server will refuse to start until the import and reconciliation are complete. No production deploy or cutover has been triggered.
+- The backend runtime is Prisma/PostgreSQL-only: it requires `DATABASE_URL`, uses `DATABASE_URL_UNPOOLED` for schema migration commands, and has no Mongoose dependency. Render has both Neon URLs staged, while the existing `MONGO_URI` is retained for the one-time source import. `POSTGRES_CUTOVER_ENABLED=false` is explicitly set in Render; the converted production server will refuse to start until the import and reconciliation are complete. No production deploy or cutover has been triggered. The existing Render service is currently configured with rootDir `backend`, build command `npm install --omit=dev`, and start command `node server.js`. Before controlled cutover, sync it to this Blueprint's `npm ci --omit=dev` build and `npm start` command so the Prisma prestart migration hook runs. Keep the current service settings and cutover gate unchanged until the MongoDB import is reconciled.
 
 ## Commands
 
