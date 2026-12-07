@@ -85,7 +85,7 @@ async function main() {
     const issueSpecs = [
       { key: "health", repo: "commithub", author: "priyasharma", assignee: "sanjeevkumar", title: "Add database readiness indicator", description: "Expose database connectivity in the health panel.", status: "open", label: "enhancement" },
       { key: "cors", repo: "commithub", author: "alexmorgan", assignee: "sanjeevkumar", title: "Document production CORS configuration", description: "Document allowed frontend origins and local development setup.", status: "open", label: "documentation" },
-      { key: "pagination", repo: "task", author: "alexmorgan", assignee: "emmawilson", title: "Add cursor pagination", description: "Avoid loading every task for large projects.", status: "in_progress", label: "enhancement" },
+      { key: "pagination", repo: "task", author: "alexmorgan", assignee: "emmawilson", title: "Add cursor pagination", description: "Avoid loading every task for large projects.", status: "open", label: "enhancement" },
       { key: "metrics", repo: "ml", author: "priyasharma", assignee: "danielchen", title: "Track model evaluation metrics", description: "Persist precision, recall and F1 scores for experiments.", status: "open", label: "feature" },
       { key: "reconnect", repo: "chat", author: "danielchen", assignee: "emmawilson", title: "Handle reconnect backoff", description: "Use bounded exponential backoff for dropped connections.", status: "closed", label: "bug" },
       { key: "checkout", repo: "commerce", author: "emmawilson", assignee: "alexmorgan", title: "Validate checkout totals", description: "Recalculate totals server-side before creating an order.", status: "open", label: "bug" }
