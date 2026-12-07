@@ -19,9 +19,10 @@ npm run db:generate
 npm run db:migrate:status
 npm run db:migrate:deploy
 npm run db:verify
+npm run db:verify-adapter
 ```
 
-`db:verify` writes temporary records covering all model relations inside one transaction and deliberately rolls the transaction back. It does not leave test rows in Neon.
+`db:verify` writes temporary records covering all model relations inside one transaction and deliberately rolls the transaction back. `db:verify-adapter` exercises the Prisma-backed model compatibility layer and is restricted to `NODE_ENV=test` against a disposable PostgreSQL database. The adapter test deletes its temporary rows; do not point it at a database containing user data.
 
 ## MongoDB data transfer
 

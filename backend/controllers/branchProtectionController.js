@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import BranchProtection from "../models/branchProtectionModel.js";
 import { authorizeRepository, authorizeRepositoryPermission } from "../utils/repoAccess.js";
 import { PERMISSIONS } from "../services/permissionService.js";

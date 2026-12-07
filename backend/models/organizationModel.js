@@ -1,36 +1,6 @@
-import mongoose from "mongoose";
+import "./modelConfig.js";
+import { organizationFields } from "./modelConfig.js";
+import { createModelAdapter } from "./prismaModelAdapter.js";
 
-const OrganizationSchema = new mongoose.Schema({
-    name: {
-        type: String,
-        required: true
-    },
-    slug: {
-        type: String,
-        required: true,
-        unique: true
-    },
-    description: {
-        type: String,
-        default: ""
-    },
-    avatar: {
-        type: String,
-        default: ""
-    },
-    visibility: {
-        type: String,
-        enum: ["public", "private"],
-        default: "public"
-    },
-    owner: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true
-    }
-}, { timestamps: true });
-
-OrganizationSchema.index({ owner: 1 });
-
-const Organization = mongoose.model("Organization", OrganizationSchema);
+const Organization = createModelAdapter("Organization", organizationFields);
 export default Organization;

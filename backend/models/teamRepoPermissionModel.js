@@ -1,26 +1,6 @@
-import mongoose from "mongoose";
+import "./modelConfig.js";
+import { teamRepoPermissionFields } from "./modelConfig.js";
+import { createModelAdapter } from "./prismaModelAdapter.js";
 
-import { COLLABORATOR_ROLES } from "./collaboratorModel.js";
-
-const TeamRepoPermissionSchema = new mongoose.Schema({
-    repository: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Repository",
-        required: true
-    },
-    team: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Team",
-        required: true
-    },
-    role: {
-        type: String,
-        enum: COLLABORATOR_ROLES,
-        required: true
-    }
-}, { timestamps: true });
-
-TeamRepoPermissionSchema.index({ repository: 1, team: 1 }, { unique: true });
-
-const TeamRepoPermission = mongoose.model("TeamRepoPermission", TeamRepoPermissionSchema);
+const TeamRepoPermission = createModelAdapter("TeamRepoPermission", teamRepoPermissionFields);
 export default TeamRepoPermission;

@@ -1,3 +1,5 @@
+import { newObjectId } from "./helpers/ids.js";
+import { connectTestDB, dropDatabase, disconnectTestDB } from "./helpers/db.js";
 import {
     after,
     before,
@@ -9,7 +11,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
@@ -33,9 +34,6 @@ const storageRoot = fs.mkdtempSync(
 
 process.env.REPO_STORAGE_ROOT = storageRoot;
 
-const mongoUri =
-    process.env.MONGO_URI_TEST ||
-    process.env.MONGO_URI.replace("/commithub?", "/commithub_compare_test?");
 
 const app = express();
 
@@ -105,7 +103,7 @@ const setupFeatureBranch = async (repo, branchName, token) => {
 };
 
 before(async () => {
-    await mongoose.connect(mongoUri);
+    await connectTestDB();
     server = app.listen(0);
     baseUrl = `http://localhost:${server.address().port}`;
 
@@ -120,8 +118,8 @@ before(async () => {
 after(async () => {
     await User.deleteMany({});
     await Repository.deleteMany({});
-    await mongoose.connection.db.dropDatabase();
-    await mongoose.disconnect();
+    await dropDatabase();
+    await disconnectTestDB();
     server.close();
     await fs.promises.rm(storageRoot, { recursive: true, force: true });
 });
@@ -464,7 +462,7 @@ describe("branch comparison", () => {
         });
 
         it("returns 404 for nonexistent repository", async () => {
-            const fakeId = new mongoose.Types.ObjectId();
+            const fakeId = newObjectId();
             const res = await getRequest(
                 `/api/repositories/${fakeId}/compare?base=main&head=main`,
                 ownerToken

@@ -1,0 +1,592 @@
+import crypto from 'node:crypto';
+import prisma from '../config/prisma.js';
+
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+const idOf = (value) => {
+    if (value === null || value === undefined) return value;
+    if (typeof value === 'string') return value;
+    if (typeof value.toHexString === 'function') return value.toHexString();
+    if (typeof value === 'object' && value._id) return idOf(value._id);
+    return String(value);
+};
+
+function normalize(value) {
+    if (value === undefined) return undefined;
+    if (value === null || value instanceof Date) return value;
+    if (typeof value.toHexString === 'function') return value.toHexString();
+    if (value && typeof value === 'object' && value._id !== undefined) return idOf(value._id);
+    if (Array.isArray(value)) return value.map(normalize);
+    if (isPlainObject(value)) {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalize(item)]));
+    }
+    return value;
+}
+
+function mapKey(key) {
+    if (key === '_id') return 'id';
+    if (key.endsWith('._id')) return `${key.slice(0, -4)}.id`;
+    return key;
+}
+
+const LIST_FIELDS = {
+    User: new Set(['repositories', 'followedUsers', 'starRepo']),
+    Repository: new Set(['branches'])
+};
+
+function convertCondition(field, condition, modelName, options = {}) {
+    if (condition instanceof RegExp) {
+        return { contains: condition.source, mode: condition.ignoreCase ? 'insensitive' : 'default' };
+    }
+    if (Array.isArray(condition)) return { equals: normalize(condition) };
+    if (!isPlainObject(condition)) {
+        if (LIST_FIELDS[modelName]?.has(field)) return { has: normalize(condition) };
+        return normalize(condition);
+    }
+
+    const out = {};
+    for (const [operator, raw] of Object.entries(condition)) {
+        if (operator === '$options') continue;
+        const value = normalize(raw);
+        switch (operator) {
+            case '$in':
+                out[LIST_FIELDS[modelName]?.has(field) ? 'hasSome' : 'in'] = value;
+                break;
+            case '$nin':
+                out[LIST_FIELDS[modelName]?.has(field) ? 'not' : 'notIn'] = value;
+                break;
+            case '$ne':
+                out[LIST_FIELDS[modelName]?.has(field) ? 'not' : 'not'] = LIST_FIELDS[modelName]?.has(field) ? { has: value } : value;
+                break;
+            case '$gt': out.gt = value; break;
+            case '$gte': out.gte = value; break;
+            case '$lt': out.lt = value; break;
+            case '$lte': out.lte = value; break;
+            case '$exists': out[raw ? 'not' : 'equals'] = raw ? null : null; break;
+            case '$regex': {
+                const pattern = raw instanceof RegExp ? raw : String(raw);
+                const normalizedPattern = pattern.replace(/^\^/, '').replace(/\$$/, '');
+                const prefix = String(raw).startsWith('^');
+                const suffix = String(raw).endsWith('$');
+                const insensitive = condition.$options?.includes('i');
+                if (prefix && !suffix) out.startsWith = normalizedPattern;
+                else if (suffix && !prefix) out.endsWith = normalizedPattern;
+                else out.contains = normalizedPattern;
+                if (insensitive) out.mode = 'insensitive';
+                break;
+            }
+            case '$not': out.not = convertCondition(field, raw, modelName, options); break;
+            default:
+                if (!operator.startsWith('$')) out[mapKey(operator)] = convertCondition(operator, raw, modelName, options);
+                break;
+        }
+    }
+    return out;
+}
+
+function convertWhere(where, modelName) {
+    if (!where || Object.keys(where).length === 0) return {};
+    if (!isPlainObject(where)) throw new TypeError(`Expected a filter object for ${modelName}`);
+    const result = {};
+    for (const [rawKey, value] of Object.entries(where)) {
+        if (rawKey === '$or') result.OR = value.map((item) => convertWhere(item, modelName));
+        else if (rawKey === '$and') result.AND = value.map((item) => convertWhere(item, modelName));
+        else if (rawKey === '$nor') result.NOT = value.map((item) => convertWhere(item, modelName));
+        else {
+            const key = mapKey(rawKey);
+            const condition = convertCondition(rawKey, value, modelName);
+            if (rawKey === '_id' && typeof value === 'string') result.id = value;
+            else result[key] = condition;
+        }
+    }
+    return result;
+}
+
+function projectionFields(projection, fields) {
+    if (!projection) return null;
+    const tokens = projection.trim().split(/\s+/).filter(Boolean);
+    const excluded = tokens.filter((x) => x.startsWith('-')).map((x) => x.slice(1));
+    const included = tokens.filter((x) => !x.startsWith('-'));
+    if (included.length) return new Set(['_id', ...included]);
+    if (excluded.length) return new Set(fields.filter((x) => !excluded.includes(x) && !(excluded.includes('_id') && x === '_id')) .concat('_id'));
+    return null;
+}
+
+function sortRows(rows, sort) {
+    if (!sort) return rows;
+    const entries = Object.entries(sort);
+    return rows.sort((a, b) => {
+        for (const [rawField, direction] of entries) {
+            const field = mapKey(rawField);
+            const left = field === 'id' ? a._id : a[rawField];
+            const right = field === 'id' ? b._id : b[rawField];
+            if (left === right) continue;
+            if (left === null || left === undefined) return direction < 0 ? 1 : -1;
+            if (right === null || right === undefined) return direction < 0 ? -1 : 1;
+            const result = left < right ? -1 : 1;
+            return direction < 0 ? -result : result;
+        }
+        return 0;
+    });
+}
+
+function plainRecord(row) {
+    if (!row) return null;
+    const recordId = row.id ?? row._id;
+    const { id, _id, ...rest } = row;
+    return { ...rest, _id: recordId === undefined ? undefined : String(recordId) };
+}
+
+class PrismaDocument {
+    constructor(adapter, record) {
+        Object.defineProperty(this, '__adapter', { value: adapter, enumerable: false });
+        Object.assign(this, record);
+        Object.defineProperty(this, 'id', { get: () => this._id, enumerable: false });
+    }
+
+    toObject() {
+        return Object.fromEntries(Object.entries(this).map(([key, value]) => [key, value]));
+    }
+
+    toJSON() {
+        return this.toObject();
+    }
+
+    async save() {
+        const saved = await this.__adapter.saveDocument(this);
+        for (const key of Object.keys(this)) delete this[key];
+        Object.assign(this, saved);
+        return this;
+    }
+
+    async updateOne(update) {
+        return this.__adapter.updateOne({ _id: this._id }, update);
+    }
+
+    async populate(path, select) {
+        await this.__adapter.populateRecords([this], { path, select });
+        return this;
+    }
+}
+
+class PrismaQuery {
+    constructor(adapter, action, args = []) {
+        this.adapter = adapter;
+        this.action = action;
+        this.args = args;
+        this.projection = null;
+        this.populations = [];
+        this.order = null;
+        this.offset = 0;
+        this.take = undefined;
+        this.asLean = false;
+        this.collationOptions = null;
+        this.cached = null;
+    }
+
+    select(projection) { this.projection = projection; return this; }
+    populate(path, select) {
+        if (isPlainObject(path)) this.populations.push(path);
+        else this.populations.push({ path, select });
+        return this;
+    }
+    sort(order) { this.order = order; return this; }
+    skip(value) { this.offset = Math.max(0, Number(value) || 0); return this; }
+    limit(value) { this.take = Math.max(0, Number(value) || 0); return this; }
+    lean() { this.asLean = true; return this; }
+    collation(value) { this.collationOptions = value; return this; }
+    exec() {
+        if (!this.cached) this.cached = this.adapter.executeQuery(this);
+        return this.cached;
+    }
+    then(resolve, reject) { return this.exec().then(resolve, reject); }
+    catch(reject) { return this.exec().catch(reject); }
+    finally(callback) { return this.exec().finally(callback); }
+}
+
+function applyCollation(where, collation) {
+    if (!collation || collation.strength !== 2) return where;
+    const visit = (value) => {
+        if (Array.isArray(value)) return value.map(visit);
+        if (!isPlainObject(value)) return value;
+        const output = {};
+        for (const [key, item] of Object.entries(value)) {
+            if (typeof item === 'string') {
+                output[key] = { equals: item, mode: 'insensitive' };
+            } else if (['equals', 'contains', 'startsWith', 'endsWith'].some((op) => Object.hasOwn(item || {}, op))) {
+                output[key] = { ...item, mode: 'insensitive' };
+            } else output[key] = visit(item);
+        }
+        return output;
+    };
+    return visit(where);
+}
+
+function updatePayload(update) {
+    if (!isPlainObject(update)) throw new TypeError('Updates must be an object');
+    const hasOperators = Object.keys(update).some((key) => key.startsWith('$'));
+    if (!hasOperators) return { set: normalize(update) };
+    const result = { set: {}, inc: {}, addToSet: {}, push: {}, pull: {}, unset: [] };
+    for (const [operator, fields] of Object.entries(update)) {
+        if (operator === '$set') Object.assign(result.set, normalize(fields));
+        else if (operator === '$inc') Object.assign(result.inc, normalize(fields));
+        else if (operator === '$addToSet') Object.assign(result.addToSet, normalize(fields));
+        else if (operator === '$push') Object.assign(result.push, normalize(fields));
+        else if (operator === '$pull') Object.assign(result.pull, normalize(fields));
+        else if (operator === '$unset') result.unset.push(...Object.keys(fields));
+    }
+    return result;
+}
+
+function sameValue(a, b) {
+    return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
+
+function matchesPull(item, criteria) {
+    if (isPlainObject(criteria)) {
+        return Object.entries(criteria).every(([key, value]) => sameValue(item?.[key], value));
+    }
+    return sameValue(item, criteria);
+}
+
+const MODEL_CONFIG = {};
+const MODEL_MODULES = {
+    User: './userModel.js', Repository: './repoModel.js', PullRequest: './pullRequestModel.js',
+    Issue: './issueModel.js', Comment: './commentModel.js', ReviewComment: './reviewCommentModel.js',
+    Activity: './activityModel.js', Notification: './notificationModel.js', Collaborator: './collaboratorModel.js',
+    BranchProtection: './branchProtectionModel.js', Release: './releaseModel.js', Tag: './tagModel.js',
+    Organization: './organizationModel.js', OrganizationMembership: './organizationMembershipModel.js',
+    Team: './teamModel.js', TeamMembership: './teamMembershipModel.js', TeamRepoPermission: './teamRepoPermissionModel.js'
+};
+const adapterPromises = new Map();
+async function loadModelAdapter(modelName) {
+    const existing = MODEL_CONFIG[modelName]?.adapter;
+    if (existing) return existing;
+    if (!adapterPromises.has(modelName)) {
+        const modulePath = MODEL_MODULES[modelName];
+        if (!modulePath) throw new Error(`Unknown relation model ${modelName}`);
+        adapterPromises.set(modelName, import(modulePath).then((module) => module.default));
+    }
+    return adapterPromises.get(modelName);
+}
+
+export function registerModelConfig(name, config) {
+    MODEL_CONFIG[name] = config;
+}
+
+export function createModelAdapter(modelName, fields) {
+    const delegateName = modelName[0].toLowerCase() + modelName.slice(1);
+    const delegate = () => prisma[delegateName];
+    const relations = MODEL_CONFIG[modelName]?.relations || {};
+
+    const adapter = {
+        modelName,
+        fields,
+        delegateName,
+        relations,
+        find(filter = {}) { return new PrismaQuery(this, 'find', [filter]); },
+        findOne(filter = {}) { return new PrismaQuery(this, 'findOne', [filter]); },
+        findById(id) { return new PrismaQuery(this, 'findById', [id]); },
+        countDocuments(filter = {}) { return new PrismaQuery(this, 'count', [filter]); },
+        exists(filter = {}) { return new PrismaQuery(this, 'exists', [filter]); },
+        findOneAndUpdate(filter, update, options = {}) { return new PrismaQuery(this, 'findOneAndUpdate', [filter, update, options]); },
+        findByIdAndUpdate(id, update, options = {}) { return new PrismaQuery(this, 'findByIdAndUpdate', [id, update, options]); },
+        findOneAndDelete(filter) { return new PrismaQuery(this, 'findOneAndDelete', [filter]); },
+        findByIdAndDelete(id) { return new PrismaQuery(this, 'findByIdAndDelete', [id]); },
+        deleteMany(filter = {}) { return new PrismaQuery(this, 'deleteMany', [filter]); },
+        deleteOne(filter = {}) { return new PrismaQuery(this, 'deleteOne', [filter]); },
+        updateOne(filter, update) { return new PrismaQuery(this, 'updateOne', [filter, update]); },
+        updateMany(filter, update) { return new PrismaQuery(this, 'updateMany', [filter, update]); },
+        deleteById(id) { return this.deleteOne({ _id: id }); },
+        distinct(field, filter = {}) { return new PrismaQuery(this, 'distinct', [field, filter]); },
+        aggregate(pipeline = []) { return new PrismaQuery(this, 'aggregate', [pipeline]); },
+        async create(data) {
+            if (Array.isArray(data)) return Promise.all(data.map((item) => this.create(item)));
+            try {
+                const created = await delegate().create({ data: this.toPrismaData(data) });
+                return this.hydrate(plainRecord(created));
+            } catch (error) {
+                if (error.code === 'P2002') error.code = 11000;
+                throw error;
+            }
+        },
+        async insertMany(data = [], options = {}) {
+            const records = data.map((item) => {
+                const record = this.toPrismaData(item);
+                if (!record.id) record.id = crypto.randomBytes(12).toString('hex');
+                return record;
+            });
+            try {
+                await delegate().createMany({ data: records, skipDuplicates: Boolean(options.ordered === false) });
+            } catch (error) {
+                if (error.code === 'P2002') error.code = 11000;
+                throw error;
+            }
+            const rows = await delegate().findMany({ where: { id: { in: records.map((item) => item.id) } } });
+            const byId = new Map(rows.map((row) => [row.id, plainRecord(row)]));
+            return records.map((record) => byId.get(record.id)).filter(Boolean).map((record) => this.hydrate(record));
+        },
+        async saveDocument(document) {
+            const data = {};
+            for (const field of fields) {
+                if (Object.hasOwn(document, field)) data[field] = normalize(document[field]);
+            }
+            const updated = await delegate().update({ where: { id: idOf(document._id) }, data: { ...data, updatedAt: new Date() } });
+            return plainRecord(updated);
+        },
+        toPrismaData(input) {
+            const source = input?.toObject ? input.toObject() : input || {};
+            const data = {};
+            if (source._id !== undefined || source.id !== undefined) data.id = idOf(source._id ?? source.id);
+            for (const field of fields) {
+                if (source[field] !== undefined) data[field] = normalize(source[field]);
+            }
+            if (source.createdAt !== undefined) data.createdAt = source.createdAt;
+            if (source.updatedAt !== undefined) data.updatedAt = source.updatedAt;
+            return data;
+        },
+        hydrate(record, lean = false) {
+            if (!record) return null;
+            const result = plainRecord(record);
+            return lean ? result : new PrismaDocument(this, result);
+        },
+        async findRaw(filter = {}, query = {}) {
+            const where = applyCollation(convertWhere(filter, modelName), query.collationOptions);
+            const rows = await delegate().findMany({
+                where,
+                skip: query.offset || 0,
+                take: query.take,
+                orderBy: query.order ? Object.fromEntries(Object.entries(query.order).map(([k, v]) => [mapKey(k), v < 0 ? 'desc' : 'asc'])) : undefined
+            });
+            return rows.map(plainRecord);
+        },
+        async populateRecords(records, population) {
+            if (!records.length) return records;
+            const path = population.path;
+            if (!path) return records;
+            const pieces = path.split('.');
+            if (pieces.length > 1) {
+                const [head, ...tail] = pieces;
+                if (['reviews', 'comments'].includes(head) && Array.isArray(records[0][head])) {
+                    const childField = tail[0];
+                    const ids = records.flatMap((record) => (record[head] || []).map((item) => idOf(item?.[childField])).filter(Boolean));
+                    const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: this.userSelect(population.select) });
+                    const byId = new Map(users.map((user) => [user.id, plainRecord(user)]));
+                    for (const record of records) {
+                        record[head] = (record[head] || []).map((item) => ({ ...item, [childField]: byId.get(idOf(item?.[childField])) || item?.[childField] }));
+                    }
+                    return records;
+                }
+                return records;
+            }
+            const relation = relations[path];
+            if (!relation) return records;
+            const ids = [...new Set(records.map((record) => idOf(record[path])).filter(Boolean))];
+            if (!ids.length) {
+                for (const record of records) if (record[path] === undefined) record[path] = null;
+                return records;
+            }
+            const target = prisma[relation.delegate];
+            const select = this.relatedSelect(relation.model, population.select, relation.targetFields);
+            if (population.populate) {
+                const nested = Array.isArray(population.populate) ? population.populate : [population.populate];
+                for (const item of nested) {
+                    const nestedPath = typeof item === 'string' ? item : item.path;
+                    if (nestedPath && MODEL_CONFIG[relation.model]?.relations?.[nestedPath]) {
+                        select[nestedPath === '_id' ? 'id' : nestedPath] = true;
+                    }
+                }
+            }
+            const relatedRows = await target.findMany({ where: { id: { in: ids } }, select });
+            const byId = new Map(relatedRows.map((row) => [row.id, plainRecord(row)]));
+            for (const record of records) {
+                const related = byId.get(idOf(record[path])) || null;
+                record[path] = related;
+                if (related && population.populate) {
+                    const next = Array.isArray(population.populate) ? population.populate : [population.populate];
+                    const targetAdapter = await loadModelAdapter(relation.model);
+                    for (const nested of next) await targetAdapter.populateRecords([related], nested.path ? nested : { path: nested });
+                }
+            }
+            return records;
+        },
+        userSelect(projection) { return this.relatedSelect('User', projection); },
+        relatedSelect(targetModel, projection, defaults) {
+            const selected = projectionFields(projection, MODEL_CONFIG[targetModel]?.fields || []);
+            const fieldsSet = selected || new Set(defaults || MODEL_CONFIG[targetModel]?.fields || []);
+            const select = { id: true };
+            for (const field of fieldsSet) {
+                if (field !== '_id' && field !== 'password' && (MODEL_CONFIG[targetModel]?.fields || []).includes(field)) select[field] = true;
+            }
+            return select;
+        },
+        async applyUpdate(current, update, { touchTimestamp = true } = {}) {
+            const changes = updatePayload(update);
+            const data = {};
+            for (const [key, value] of Object.entries(changes.set)) data[mapKey(key)] = normalize(value);
+            for (const [key, amount] of Object.entries(changes.inc)) {
+                const field = mapKey(key);
+                data[field] = Number(current[field] || 0) + Number(amount);
+            }
+            for (const [key, value] of Object.entries(changes.addToSet)) {
+                const field = mapKey(key);
+                const additions = isPlainObject(value) && Array.isArray(value.$each) ? value.$each : [value];
+                const existing = Array.isArray(current[field]) ? current[field] : [];
+                data[field] = [...existing];
+                for (const item of additions) if (!data[field].some((entry) => sameValue(entry, item))) data[field].push(normalize(item));
+            }
+            for (const [key, value] of Object.entries(changes.push)) {
+                const field = mapKey(key);
+                const additions = isPlainObject(value) && Array.isArray(value.$each) ? value.$each : [value];
+                data[field] = [...(Array.isArray(current[field]) ? current[field] : []), ...normalize(additions)];
+            }
+            for (const [key, criteria] of Object.entries(changes.pull)) {
+                const field = mapKey(key);
+                data[field] = (Array.isArray(current[field]) ? current[field] : []).filter((item) => !matchesPull(item, criteria));
+            }
+            for (const key of changes.unset) {
+                const field = mapKey(key);
+                if (fields.includes(field)) data[field] = null;
+            }
+            if (!Object.keys(data).length) return current;
+            data.updatedAt = touchTimestamp ? new Date() : current.updatedAt;
+            return plainRecord(await delegate().update({ where: { id: current._id }, data }));
+        },
+        async updateOne(filter, update, { touchTimestamp = true } = {}) {
+            const rows = await this.findRaw(filter, { take: 1 });
+            if (!rows.length) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+            const before = JSON.stringify(rows[0]);
+            const after = await this.applyUpdate(rows[0], update, { touchTimestamp });
+            const comparable = (record) => JSON.stringify(Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'updatedAt')));
+            return { acknowledged: true, matchedCount: 1, modifiedCount: comparable(rows[0]) === comparable(after) ? 0 : 1 };
+        },
+        async executeQuery(query) {
+            const [filter, update, options] = query.args;
+            switch (query.action) {
+                case 'find':
+                case 'findOne':
+                case 'findById': {
+                    const where = query.action === 'findById' ? { _id: filter } : filter;
+                    let rows = await this.findRaw(where, query);
+                    if (query.action === 'findOne' || query.action === 'findById') rows = rows.slice(0, 1);
+                    for (const population of query.populations) await this.populateRecords(rows, population);
+                    const projected = rows.map((record) => this.applyProjection(record, query.projection));
+                    const mapped = projected.map((record) => query.asLean ? record : new PrismaDocument(this, record));
+                    return query.action === 'findOne' || query.action === 'findById' ? mapped[0] || null : mapped;
+                }
+                case 'count': {
+                    return delegate().count({ where: applyCollation(convertWhere(filter, modelName), query.collationOptions) });
+                }
+                case 'exists': {
+                    const row = await delegate().findFirst({ where: convertWhere(filter, modelName), select: { id: true } });
+                    return row ? { _id: row.id } : null;
+                }
+                case 'updateOne': return this.updateOne(filter, update);
+                case 'updateMany': {
+                    const rows = await this.findRaw(filter);
+                    let modifiedCount = 0;
+                    for (const row of rows) {
+                        const before = JSON.stringify(row);
+                        const after = await this.applyUpdate(row, update);
+                        if (before !== JSON.stringify(after)) modifiedCount += 1;
+                    }
+                    return { acknowledged: true, matchedCount: rows.length, modifiedCount };
+                }
+                case 'findOneAndUpdate':
+                case 'findByIdAndUpdate': {
+                    const targetFilter = query.action === 'findByIdAndUpdate' ? { _id: filter } : filter;
+                    const current = (await this.findRaw(targetFilter, { take: 1 }))[0];
+                    if (!current) {
+                        if (!options?.upsert) return null;
+                        const changes = updatePayload(update);
+                        const createData = { ...targetFilter, ...changes.set };
+                        for (const [field, amount] of Object.entries(changes.inc)) createData[field] = Number(amount);
+                        for (const [field, values] of Object.entries(changes.addToSet)) createData[field] = Array.isArray(values) ? values : [values];
+                        const created = await delegate().create({ data: this.toPrismaData(createData) });
+                        const chosen = this.hydrate(plainRecord(created));
+                        for (const population of query.populations) await this.populateRecords([chosen], population);
+                        const projected = this.applyProjection(chosen, query.projection);
+                        return query.asLean ? projected : new PrismaDocument(this, projected);
+                    }
+                    const before = this.hydrate(current);
+                    const after = this.hydrate(await this.applyUpdate(current, update));
+                    const chosen = options?.new || options?.returnDocument === 'after' ? after : before;
+                    for (const population of query.populations) await this.populateRecords([chosen], population);
+                    const projected = this.applyProjection(chosen, query.projection);
+                    return query.asLean ? projected : new PrismaDocument(this, projected);
+                }
+                case 'findOneAndDelete':
+                case 'findByIdAndDelete': {
+                    const targetFilter = query.action === 'findByIdAndDelete' ? { _id: filter } : filter;
+                    const row = (await this.findRaw(targetFilter, { take: 1 }))[0];
+                    if (!row) return null;
+                    await delegate().delete({ where: { id: row._id } });
+                    return this.hydrate(row);
+                }
+                case 'deleteMany':
+                case 'deleteOne': {
+                    if (query.action === 'deleteMany') {
+                        const result = await delegate().deleteMany({ where: convertWhere(filter, modelName) });
+                        return { acknowledged: true, deletedCount: result.count };
+                    }
+                    const row = (await this.findRaw(filter, { take: 1 }))[0];
+                    if (!row) return { acknowledged: true, deletedCount: 0 };
+                    await delegate().delete({ where: { id: row._id } });
+                    return { acknowledged: true, deletedCount: 1 };
+                }
+                case 'distinct': {
+                    const [field, where] = query.args;
+                    const rows = await this.findRaw(where);
+                    const values = rows.map((row) => row[field]).filter((value) => value !== null && value !== undefined);
+                    return [...new Map(values.map((value) => [JSON.stringify(value), value])).values()];
+                }
+                case 'aggregate': return this.runAggregate(query.args[0]);
+                default: throw new Error(`Unsupported ${modelName} query operation: ${query.action}`);
+            }
+        },
+        applyProjection(record, projection) {
+            const selected = projectionFields(projection, fields);
+            if (!selected) return record;
+            const result = { _id: record._id };
+            for (const field of selected) if (field !== '_id' && Object.hasOwn(record, field)) result[field] = record[field];
+            return result;
+        },
+        async runAggregate(pipeline) {
+            let rows = [];
+            for (const stage of pipeline) {
+                if (stage.$match) rows = await this.findRaw(stage.$match);
+                else if (stage.$group) {
+                    const keyExpr = stage.$group._id;
+                    const keyField = typeof keyExpr === 'string' && keyExpr.startsWith('$') ? keyExpr.slice(1) : null;
+                    const groups = new Map();
+                    for (const row of rows) {
+                        const key = keyField ? row[keyField] : keyExpr;
+                        const groupKey = key === undefined ? 'null' : String(key);
+                        const entry = groups.get(groupKey) || { _id: key };
+                        for (const [name, expression] of Object.entries(stage.$group)) {
+                            if (name === '_id') continue;
+                            if (expression?.$sum !== undefined) entry[name] = (entry[name] || 0) + (typeof expression.$sum === 'number' ? expression.$sum : 1);
+                        }
+                        groups.set(groupKey, entry);
+                    }
+                    rows = [...groups.values()];
+                } else if (stage.$sort) rows = sortRows(rows, stage.$sort);
+                else if (stage.$limit) rows = rows.slice(0, stage.$limit);
+                else if (stage.$project) rows = rows.map((row) => Object.fromEntries(Object.entries(stage.$project).filter(([, include]) => include).map(([field]) => [field, field === '_id' ? row._id : row[field]])));
+                else throw new Error(`Unsupported aggregation stage for ${modelName}: ${Object.keys(stage)[0]}`);
+            }
+            return rows;
+        }
+    };
+
+    adapter.collection = {
+        updateOne: (filter, update) => adapter.updateOne(filter, update, { touchTimestamp: false })
+    };
+
+    MODEL_CONFIG[modelName] = { ...(MODEL_CONFIG[modelName] || {}), fields, adapter };
+    return adapter;
+}
+
+export function isValidObjectId(value) {
+    return typeof value === 'string' && OBJECT_ID_RE.test(value);
+}

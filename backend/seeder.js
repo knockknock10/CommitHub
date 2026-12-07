@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import dotenv from "dotenv";
 import bcrypt from "bcryptjs";
 import connectDB from "./config/db.js";
@@ -107,10 +106,14 @@ const seedData = async () => {
         console.log(
             "Database Initiated successfully"
         );
-        process.exit();
+        const { default: prisma } = await import("./config/prisma.js");
+        await prisma.$disconnect();
+        process.exitCode = 0;
     }catch(error){
         console.error("database intitalization  error:",error.message);
-        process.exit(1);
+        const { default: prisma } = await import("./config/prisma.js");
+        await prisma.$disconnect();
+        process.exitCode = 1;
     }
 };
 

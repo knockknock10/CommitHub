@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import dotenv from "dotenv";
 import bcrypt from "bcryptjs";
 import fs from "fs";
@@ -1025,8 +1024,7 @@ app.use("/expenses", expenseRoutes);
 
 app.listen(4000);
 `,
-        "src/db.js": `import mongoose from "mongoose";
-
+        "src/db.js": `
 export const connect = () =>
     mongoose.connect(process.env.MONGO_URI);
 `,
@@ -1146,8 +1144,7 @@ export const createProject = async (req, res) => {
     res.status(201).json(project);
 };
 `,
-        "src/models/Task.js": `import mongoose from "mongoose";
-
+        "src/models/Task.js": `
 const taskSchema = new mongoose.Schema({
     title: { type: String, required: true },
     description: String,
@@ -1163,8 +1160,7 @@ const taskSchema = new mongoose.Schema({
 
 export default mongoose.model("Task", taskSchema);
 `,
-        "src/models/Project.js": `import mongoose from "mongoose";
-
+        "src/models/Project.js": `
 const projectSchema = new mongoose.Schema({
     name: { type: String, required: true },
     owner: { type: mongoose.Types.ObjectId, ref: "User" }
@@ -1461,14 +1457,12 @@ app.use("/recipes", recipes);
 
 export default app;
 `,
-        "src/db.js": `import mongoose from "mongoose";
-
+        "src/db.js": `
 export async function connect() {
     return mongoose.connect(process.env.MONGO_URI || "mongodb://localhost:27017/recipes");
 }
 `,
-        "src/models/Recipe.js": `import mongoose from "mongoose";
-
+        "src/models/Recipe.js": `
 const recipeSchema = new mongoose.Schema({
     title: { type: String, required: true },
     ingredients: [String],
@@ -1518,8 +1512,7 @@ Campus events and clubs platform.
 
 app.listen(4004, () => console.log("campus-connect up"));
 `,
-        "src/config/db.js": `import mongoose from "mongoose";
-
+        "src/config/db.js": `
 export const connect = () => mongoose.connect(process.env.MONGO_URI);
 `,
         "src/controllers/authController.js": `export const login = (req, res) => {
@@ -1604,8 +1597,7 @@ export const createRoom = async (req, res) => {
     res.status(201).json(await Room.create(req.body));
 };
 `,
-        "src/models/Message.js": `import mongoose from "mongoose";
-
+        "src/models/Message.js": `
 const messageSchema = new mongoose.Schema({
     room: { type: mongoose.Types.ObjectId, ref: "Room" },
     author: { type: mongoose.Types.ObjectId, ref: "User" },
@@ -1614,8 +1606,7 @@ const messageSchema = new mongoose.Schema({
 
 export default mongoose.model("Message", messageSchema);
 `,
-        "src/models/Room.js": `import mongoose from "mongoose";
-
+        "src/models/Room.js": `
 const roomSchema = new mongoose.Schema({
     name: { type: String, required: true },
     members: [{ type: mongoose.Types.ObjectId, ref: "User" }]
@@ -1746,12 +1737,10 @@ export const app = express();
 app.use(express.json());
 app.use("/", urls);
 `,
-        "src/db.js": `import mongoose from "mongoose";
-
+        "src/db.js": `
 export const connect = () => mongoose.connect(process.env.MONGO_URI);
 `,
-        "src/models/Url.js": `import mongoose from "mongoose";
-
+        "src/models/Url.js": `
 const urlSchema = new mongoose.Schema({
     slug: { type: String, unique: true },
     destination: { type: String, required: true },
@@ -1804,8 +1793,7 @@ app.use("/cart", cartRoutes);
 
 export default app;
 `,
-        "src/models/Product.js": `import mongoose from "mongoose";
-
+        "src/models/Product.js": `
 const productSchema = new mongoose.Schema({
     name: { type: String, required: true },
     sku: { type: String, unique: true },
@@ -1816,8 +1804,7 @@ const productSchema = new mongoose.Schema({
 
 export default mongoose.model("Product", productSchema);
 `,
-        "src/models/Order.js": `import mongoose from "mongoose";
-
+        "src/models/Order.js": `
 const orderSchema = new mongoose.Schema({
     customer: { type: mongoose.Types.ObjectId, ref: "User" },
     items: [
@@ -1874,8 +1861,7 @@ router.get("/", (req, res) => {
 
 export default router;
 `,
-        "scripts/seed.js": `import mongoose from "mongoose";
-import Product from "../src/models/Product.js";
+        "scripts/seed.js": `import Product from "../src/models/Product.js";
 
 await mongoose.connect("mongodb://localhost:27017/ecommerce");
 
@@ -1940,8 +1926,7 @@ export const addComment = async (req, res) => {
     res.status(201).json(await Comment.create(req.body));
 };
 `,
-        "src/models/Post.js": `import mongoose from "mongoose";
-
+        "src/models/Post.js": `
 const postSchema = new mongoose.Schema({
     title: { type: String, required: true },
     slug: { type: String, unique: true },
@@ -1951,8 +1936,7 @@ const postSchema = new mongoose.Schema({
 
 export default mongoose.model("Post", postSchema);
 `,
-        "src/models/Comment.js": `import mongoose from "mongoose";
-
+        "src/models/Comment.js": `
 const commentSchema = new mongoose.Schema({
     post: { type: mongoose.Types.ObjectId, ref: "Post" },
     author: { type: mongoose.Types.ObjectId, ref: "User" },
@@ -2340,7 +2324,8 @@ export default mongoose.model("Comment", commentSchema);
     log(`Team memberships:   ${await TeamMembership.countDocuments()}`);
     log(`Notifications:      ${await Notification.countDocuments()}`);
 
-    await mongoose.disconnect();
+    const { default: prisma } = await import("./config/prisma.js");
+    await prisma.$disconnect();
     process.exit(0);
 };
 
