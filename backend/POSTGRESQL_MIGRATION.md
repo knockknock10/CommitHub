@@ -5,7 +5,7 @@
 - Neon project `frosty-frog-80214999`, production branch, is linked in the local workspace.
 - PostgreSQL schema is deployed through four checked-in Prisma migrations; the linked Neon production branch reports the migration history up to date.
 - Prisma ORM 7.10.1 is used with `@prisma/adapter-pg`; the vulnerable pinned `effect@3.20.0` CLI dependency is overridden to the patched `3.22.1`; the CLI reads `DATABASE_URL_UNPOOLED` from `prisma.config.ts`, while the live application uses the pooled `DATABASE_URL`.
-- Prisma Client is generated in `backend/generated/prisma` during install. Node.js 22.18 or newer is required for the generated TypeScript client.
+- Prisma Client is generated in `backend/generated/prisma` during install. Node.js 22.18 or newer is required for the generated TypeScript client; Render and backend CI are pinned to Node 24.22.1.
 - The schema has 17 application tables, matching the 17 persisted Mongoose models.
 - IDs remain 24-character strings so Mongo ObjectIds can be retained without changing API/JWT identifiers.
 - `DATABASE_URL` is pooled and intended for application traffic; `DATABASE_URL_UNPOOLED` is direct and intended for schema migrations and bulk data transfer.
@@ -50,14 +50,14 @@ The import connects to PostgreSQL through `DATABASE_URL_UNPOOLED` (falling back 
 
 ## Remaining cutover work
 
-The application code conversion is implemented on this branch: all 17 model entry points use Prisma-backed adapters, Express startup/readiness/shutdown use PostgreSQL, the backend no longer depends on Mongoose, and integration tests now run against PostgreSQL. Local PostgreSQL validation with Prisma 7.10.1 passed all 612 backend integration tests across the 22 test files. A production-only `npm ci --omit=dev` and `npm start` smoke test applied the migrations and returned PostgreSQL readiness successfully; the production dependency audit reports zero vulnerabilities. The Prisma 7 production install/start smoke test passed and `npm audit --omit=dev` reports zero vulnerabilities after the patched Effect override. GitHub Actions passed on the previous PR head; the newly updated head must also pass before merge. Source MongoDB data has not yet been imported, and Render has not been deployed or cut over.
+The application code conversion is implemented on this branch: all 17 model entry points use Prisma-backed adapters, Express startup/readiness/shutdown use PostgreSQL, the backend no longer depends on Mongoose, and integration tests now run against PostgreSQL. Local PostgreSQL validation with Prisma 7.10.1 passed all 612 backend integration tests across the 22 test files. A clean production-only `npm ci --omit=dev` generated the Prisma Client successfully; `npm start` applied pending migrations, connected to PostgreSQL, and returned a ready health response. `npm audit --omit=dev` reports zero vulnerabilities after overriding Prisma CLI's pinned Effect dependency to patched version 3.22.1. GitHub Actions passed on the previous PR head; the newly updated head must also pass before merge. Source MongoDB data has not yet been imported, and Render has not been deployed or cut over.
 
 Remaining operational sequence:
 
 1. Obtain secure read access to the existing MongoDB source and create a verified backup/export.
 2. Freeze writes for the final copy, run the dry-run importer, then execute `--apply` against the Neon production branch.
 3. Reconcile exact counts for every table and validate foreign keys, original IDs, and embedded PR reviews/comments.
-4. Rotate the Neon password that was shared in the chat, then update the pooled and direct Render URLs with the new credentials.
+4. Rotate the Neon database role password before production deploy because the existing connection credential was exposed during setup; then update the pooled and direct Render URLs with the replacement.
 5. Deploy the Prisma-backed backend, confirm `/api/health/ready`, and exercise signup/login, repository CRUD, PR/review/merge, collaborators, notifications, realtime and Git filesystem flows.
 6. Keep the MongoDB source and backup intact for a rollback window; remove the legacy URI/importer only after production is accepted.
 
