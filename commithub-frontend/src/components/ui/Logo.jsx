@@ -1,4 +1,4 @@
-// CommitHub mark: a main line with a branch that forks and merges back.
+// Branchline mark: a main line with a branch that forks and merges back.
 const Logo = ({ size = 20, className = "" }) => (
     <svg
         viewBox="0 0 24 24"

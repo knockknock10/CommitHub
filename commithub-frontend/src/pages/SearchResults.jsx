@@ -114,7 +114,7 @@ const SearchResults = () => {
                             ? `${totalCount} result${
                                   totalCount !== 1 ? "s" : ""
                               } found for "${query}"`
-                            : "Enter a search query to find content on CommitHub."}
+                            : "Enter a search query to find content on Branchline."}
                     </p>
                 </header>
 

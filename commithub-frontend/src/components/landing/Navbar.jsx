@@ -18,7 +18,7 @@ const Navbar = () => {
             <div className="ch-nav-inner">
                 <Link to="/" className="ch-nav-brand" onClick={close}>
                     <Logo size={24} />
-                    CommitHub
+                    Branchline
                 </Link>
                 <nav
                     id="ch-nav-links"

@@ -271,7 +271,7 @@ const AuthPage = () => {
             <aside className="ch-auth-aside" aria-hidden="true">
                 <Link to="/" className="ch-auth-aside-brand" tabIndex={-1}>
                     <Logo size={26} />
-                    CommitHub
+                    Branchline
                 </Link>
                 <div className="ch-auth-aside-body">
                     <LanesGraph />
@@ -288,13 +288,13 @@ const AuthPage = () => {
               <div className="ch-auth-shell">
                 <Link to="/" className="ch-auth-brand">
                     <Logo size={26} />
-                    <span>CommitHub</span>
+                    <span>Branchline</span>
                 </Link>
 
                 <main className="ch-auth-card">
                     <div className="ch-auth-head">
                         <h1 className="ch-auth-title">
-                            {isSignup ? "Create your account" : "Sign in to CommitHub"}
+                            {isSignup ? "Create your account" : "Sign in to Branchline"}
                         </h1>
                         <p className="ch-auth-sub">
                             {isSignup
@@ -462,7 +462,7 @@ const AuthPage = () => {
                             </>
                         ) : (
                             <>
-                                New to CommitHub? <Link to="/signup">Create an account</Link>
+                                New to Branchline? <Link to="/signup">Create an account</Link>
                             </>
                         )}
                     </p>

@@ -1,6 +1,8 @@
-# CommitHub
+# Branchline
 
-CommitHub is a full-stack project I'm building to understand how a code-hosting platform works beyond the interface. It brings together repositories, branches, commits, pull requests, code reviews and merge handling in one application.
+> The GitHub repository is still named `CommitHub`; Branchline is the product name shown in the app.
+
+Branchline is a full-stack project I'm building to understand how a code-hosting platform works beyond the interface. It brings together repositories, branches, commits, pull requests, code reviews and merge handling in one application.
 
 The frontend is built with React. The backend uses Node.js, Express and MongoDB, with Socket.IO for live updates.
 

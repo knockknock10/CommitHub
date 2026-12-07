@@ -8,7 +8,7 @@ const Footer = () => {
         <footer className="ch-footer">
             <div className="ch-container ch-footer-inner">
                 <div>
-                    <p className="ch-footer-brand"><Logo size={20} /> CommitHub</p>
+                    <p className="ch-footer-brand"><Logo size={20} /> Branchline</p>
                     <p className="ch-footer-note">
                         A full-stack code collaboration app built with React, Express and MongoDB.
                     </p>

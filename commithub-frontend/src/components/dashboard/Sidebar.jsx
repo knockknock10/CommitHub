@@ -80,10 +80,10 @@ const Sidebar = ({ isOpen, onNavigate }) => {
                         navigate("/");
                     }
                 }}
-                title="CommitHub"
+                title="Branchline"
             >
                 <Logo size={24} className="sidebar-logo-mark" />
-                <span className="sidebar-logo-name">CommitHub</span>
+                <span className="sidebar-logo-name">Branchline</span>
             </div>
 
             <nav className="sidebar-nav">
