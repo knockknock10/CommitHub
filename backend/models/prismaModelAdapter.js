@@ -178,6 +178,69 @@ function projectionFields(projection, fields) {
     return null;
 }
 
+function setNestedValue(target, path, value) {
+    const parts = path.split('.');
+    if (parts.length < 2 || parts.some((part) => !part || ['__proto__', 'prototype', 'constructor'].includes(part))) {
+        throw new TypeError('Invalid nested document path');
+    }
+
+    let current = target;
+    for (let index = 0; index < parts.length - 1; index += 1) {
+        const key = parts[index];
+        const nextIsIndex = /^\d+$/.test(parts[index + 1]);
+        if (current[key] === null || typeof current[key] !== 'object') {
+            current[key] = nextIsIndex ? [] : {};
+        }
+        current = current[key];
+    }
+    current[parts.at(-1)] = value;
+}
+
+function projectionTree(paths) {
+    const root = {};
+    for (const path of paths) {
+        const parts = path.split('.');
+        let current = root;
+        for (let index = 0; index < parts.length; index += 1) {
+            const part = parts[index];
+            if (['__proto__', 'prototype', 'constructor'].includes(part)) continue;
+            if (index === parts.length - 1) {
+                current[part] = true;
+            } else {
+                if (current[part] === true) break;
+                current[part] ||= {};
+                current = current[part];
+            }
+        }
+    }
+    return root;
+}
+
+function applyNestedProjection(value, tree, mode) {
+    if (Array.isArray(value)) return value.map((item) => applyNestedProjection(item, tree, mode));
+    if (!isPlainObject(value)) return value;
+
+    if (mode === 'include') {
+        const result = {};
+        if (Object.hasOwn(value, '_id')) result._id = value._id;
+        for (const [key, child] of Object.entries(tree)) {
+            if (child === true) {
+                if (Object.hasOwn(value, key)) result[key] = value[key];
+            } else if (Object.hasOwn(value, key)) {
+                result[key] = applyNestedProjection(value[key], child, 'include');
+            }
+        }
+        return result;
+    }
+
+    const result = { ...value };
+    for (const [key, child] of Object.entries(tree)) {
+        if (child === true) delete result[key];
+        else if (Object.hasOwn(value, key)) result[key] = applyNestedProjection(value[key], child, 'exclude');
+    }
+    return result;
+}
+
 function sortRows(rows, sort) {
     if (!sort) return rows;
     const entries = Object.entries(sort);
@@ -215,8 +278,15 @@ class PrismaDocument {
     }
 
     set(pathOrValues, value) {
-        if (isPlainObject(pathOrValues)) Object.assign(this, pathOrValues);
-        else if (typeof pathOrValues === 'string') this[pathOrValues] = value;
+        if (isPlainObject(pathOrValues)) {
+            for (const [path, nextValue] of Object.entries(pathOrValues)) {
+                if (path.includes('.')) setNestedValue(this, path, nextValue);
+                else this[path] = nextValue;
+            }
+        } else if (typeof pathOrValues === 'string') {
+            if (pathOrValues.includes('.')) setNestedValue(this, pathOrValues, value);
+            else this[pathOrValues] = value;
+        }
         return this;
     }
 
@@ -745,23 +815,29 @@ export function createModelAdapter(modelName, fields) {
                 if (Object.hasOwn(record, field)) result[field] = record[field];
             }
 
-            // Mongoose supports projections such as `reviews.state`. The SQL
-            // columns are JSONB, so trim each embedded record after fetching.
-            const nestedIncludes = projection.split(/\s+/).filter((field) =>
-                field && !field.startsWith('-') && field.includes('.')
-            );
-            for (const path of nestedIncludes) {
-                const [topLevel, ...nestedPath] = path.split('.');
+            // Mongo/Mongoose-style nested projections apply to embedded JSONB
+            // values after the parent row is read. Group paths by JSONB column
+            // so multiple includes/excludes are merged instead of overwriting.
+            const nested = new Map();
+            for (const token of projection.trim().split(/\s+/).filter((field) => field.includes('.'))) {
+                const excluded = token.startsWith('-');
+                const [topLevel, ...parts] = (excluded ? token.slice(1) : token).split('.');
+                if (!topLevel || parts.length === 0) continue;
+                const entry = nested.get(topLevel) || { includes: [], excludes: [] };
+                entry[excluded ? 'excludes' : 'includes'].push(parts.join('.'));
+                nested.set(topLevel, entry);
+            }
+
+            for (const [topLevel, paths] of nested) {
                 if (!Object.hasOwn(record, topLevel)) continue;
-                const projectNested = (value, remaining) => {
-                    if (Array.isArray(value)) return value.map((item) => projectNested(item, remaining));
-                    if (!isPlainObject(value) || remaining.length === 0) return value;
-                    const [next, ...rest] = remaining;
-                    if (!Object.hasOwn(value, next)) return {};
-                    if (rest.length) return { _id: value._id, [next]: projectNested(value[next], rest) };
-                    return { _id: value._id, [next]: value[next] };
-                };
-                result[topLevel] = projectNested(record[topLevel], nestedPath);
+                let value = Object.hasOwn(result, topLevel) ? result[topLevel] : record[topLevel];
+                if (paths.includes.length) {
+                    value = applyNestedProjection(value, projectionTree(paths.includes), 'include');
+                }
+                if (paths.excludes.length) {
+                    value = applyNestedProjection(value, projectionTree(paths.excludes), 'exclude');
+                }
+                result[topLevel] = value;
             }
             return result;
         },
