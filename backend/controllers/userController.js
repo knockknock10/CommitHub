@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import User from "../models/userModel.js";
 import Repository from "../models/repoModel.js";
 import { getUserRepositoryRole } from "../services/permissionService.js";
@@ -7,7 +7,7 @@ const filterVisibleRepos = async (ids, viewerId) => {
     const visible = [];
 
     for (const id of ids) {
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             continue;
         }
 

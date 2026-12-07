@@ -1,6 +1,6 @@
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import fs from "fs";
 import path from "path";
-import mongoose from "mongoose";
 import Repository from "../models/repoModel.js";
 import User from "../models/userModel.js";
 import {
@@ -191,7 +191,7 @@ export const getRepositoryForks = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid repository ID"
             });

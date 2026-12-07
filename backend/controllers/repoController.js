@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -143,7 +143,7 @@ const validateWriteContent = (content) => {
 export const starRepository = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -202,7 +202,7 @@ export const starRepository = asyncHandler(async (req, res) => {
 export const unstarRepository = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -328,7 +328,7 @@ export const getRepositories = asyncHandler(async (req, res) => {
 export const getRepositoryById = asyncHandler(async (req,res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -407,7 +407,7 @@ export const getRepositoryById = asyncHandler(async (req,res) => {
 export const getRepositoryTree = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -500,7 +500,7 @@ export const getRepositoryTree = asyncHandler(async (req, res) => {
 export const getRepositoryFile = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -1049,7 +1049,7 @@ export const updateRepository = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid repository ID"
             });
@@ -1146,7 +1146,7 @@ export const deleteRepository = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid repository ID"
             });

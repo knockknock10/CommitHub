@@ -1,24 +1,30 @@
-import express from "express";
-import mongoose from "mongoose";
+import express from 'express';
+import prisma from '../config/prisma.js';
 
 const router = express.Router();
 
-router.get("/", (req, res) => {
+router.get('/', (req, res) => {
     res.status(200).json({
-        status: "ok",
+        status: 'ok',
         timestamp: new Date().toISOString()
     });
 });
 
-router.get("/ready", (req, res) => {
-    const dbState = mongoose.connection.readyState;
-    const ready = dbState === 1;
-
-    res.status(ready ? 200 : 503).json({
-        status: ready ? "ready" : "not ready",
-        database: ready ? "connected" : "disconnected",
-        timestamp: new Date().toISOString()
-    });
+router.get('/ready', async (req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.status(200).json({
+            status: 'ready',
+            database: 'connected',
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        res.status(503).json({
+            status: 'not ready',
+            database: 'disconnected',
+            timestamp: new Date().toISOString()
+        });
+    }
 });
 
 export default router;

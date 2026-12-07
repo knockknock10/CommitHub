@@ -1,30 +1,6 @@
-import mongoose from "mongoose";
+import "./modelConfig.js";
+import { commentFields } from "./modelConfig.js";
+import { createModelAdapter } from "./prismaModelAdapter.js";
 
-const commentSchema = new mongoose.Schema(
-    {
-        content: {
-            type: String,
-            required: true
-        },
-        author: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: true
-        },
-        issue: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Issue",
-            required: true
-        }
-    },
-    {
-        timestamps: true
-    }
-);
-
-const Comment = mongoose.model(
-    "Comment",
-    commentSchema
-);
-
+const Comment = createModelAdapter("Comment", commentFields);
 export default Comment;

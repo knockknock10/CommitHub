@@ -1,3 +1,5 @@
+import { newObjectId } from "./helpers/ids.js";
+import { connectTestDB, dropDatabase, disconnectTestDB } from "./helpers/db.js";
 import {
     after,
     before,
@@ -9,7 +11,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
@@ -35,12 +36,6 @@ const storageRoot = fs.mkdtempSync(
 
 process.env.REPO_STORAGE_ROOT = storageRoot;
 
-const mongoUri =
-    process.env.MONGO_URI_TEST ||
-    process.env.MONGO_URI.replace(
-        "/commithub?",
-        "/commithub_merge_exec_test?"
-    );
 
 const app = express();
 
@@ -126,7 +121,7 @@ const readFileFromSnapshot = async (snapshot, filePath) => {
 };
 
 before(async () => {
-    await mongoose.connect(mongoUri);
+    await connectTestDB();
     await User.deleteMany({});
     await Repository.deleteMany({});
     server = app.listen(0);
@@ -143,8 +138,8 @@ before(async () => {
 after(async () => {
     await User.deleteMany({});
     await Repository.deleteMany({});
-    await mongoose.connection.db.dropDatabase();
-    await mongoose.disconnect();
+    await dropDatabase();
+    await disconnectTestDB();
     server.close();
     await fs.promises.rm(storageRoot, {
         recursive: true,
@@ -528,7 +523,7 @@ describe("branch merge execution", () => {
 
     describe("error cases", () => {
         it("returns 404 for nonexistent repository", async () => {
-            const fakeId = new mongoose.Types.ObjectId();
+            const fakeId = newObjectId();
             const res = await jsonRequest(
                 `/api/repositories/${fakeId}/merge` +
                     `?source=main&target=feature`,

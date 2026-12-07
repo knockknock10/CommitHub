@@ -105,7 +105,7 @@ model PullRequest {
 
   repositoryRecord       Repository      @relation("PullRequestRepository", fields: [repository], references: [id], onDelete: Cascade)
   sourceRepositoryRecord Repository?     @relation("PullRequestSourceRepository", fields: [sourceRepository], references: [id], onDelete: SetNull)
-  authorUser             User            @relation("PullRequestAuthor", fields: [author], references: [id], onDelete: Restrict)
+  authorUser             User            @relation("PullRequestAuthor", fields: [author], references: [id], onDelete: Cascade)
   mergedByUser           User?           @relation("PullRequestMergedBy", fields: [mergedBy], references: [id], onDelete: SetNull)
   reviewComments         ReviewComment[]
   activities             Activity[]
@@ -327,7 +327,7 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  ownerUser    User                     @relation("OrganizationOwner", fields: [owner], references: [id], onDelete: Restrict)
+  ownerUser    User                     @relation("OrganizationOwner", fields: [owner], references: [id], onDelete: Cascade)
   repositories Repository[]
   memberships  OrganizationMembership[]
   teams        Team[]

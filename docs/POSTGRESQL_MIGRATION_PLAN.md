@@ -8,7 +8,7 @@ This is a cost-conscious hobby/demo deployment, not an always-on production SLA.
 
 ## Current-state audit
 
-The backend is an Express 5 application using Mongoose 9. The current server blocks HTTP startup on `connectDB()`, and `/api/health/ready` reads Mongoose connection state. Database access is not isolated behind a repository layer: controllers, middleware, services, routes, seeders, realtime code, and tests import Mongoose models or use Mongoose-specific identifiers and query methods.
+The backend is an Express 5 application. The migration branch replaces the live Mongoose dependency with Prisma-backed model adapters, keeps the same controller-facing model methods while translating them to Prisma queries, and changes server startup/readiness/shutdown to PostgreSQL. The one-time importer uses the official MongoDB driver only to read the legacy source. Integration tests now use isolated PostgreSQL cleanup and no longer require a MongoDB service.
 
 The current model inventory contains 17 persisted model families:
 
@@ -65,37 +65,38 @@ There are also Mongoose-specific references in shared access utilities, controll
 | Team | `teams` |
 | TeamMembership | `team_memberships` |
 | TeamRepoPermission | `team_repo_permissions` |
-| User repositories / followedUsers / starRepo arrays | explicit relation tables such as `user_repositories`, `user_follows`, and `repository_stars` |
-| Repository branches array | keep Git refs authoritative in repository storage; only persist branch metadata if a concrete query/use case requires it |
+| User repositories / followedUsers / starRepo arrays | `TEXT[]` columns retained initially to preserve the current model/API shape |
+| Repository branches array | `TEXT[]` compatibility metadata; actual Git refs remain authoritative in repository storage |
 
 Preserve current Mongo ObjectId values as 24-character strings for primary and foreign keys during the first migration. This avoids changing IDs embedded in existing JWTs, API payloads, repository paths, and frontend routes. Add real foreign keys, uniqueness constraints, check constraints, and indexes to match the current Mongoose schema behavior.
 
 ## Migration phases
 
-### Phase 0 — inventory and safety (this PR)
+### Phase 0 — inventory and safety (completed)
 
 - Record the model and query-surface inventory.
 - Define the target relational mapping and compatibility requirements.
 - Keep MongoDB as the live source of truth.
 - Do not change production environment variables or delete MongoDB data.
 
-### Phase 1 — schema and database foundation
+### Phase 1 — schema and database foundation (implemented on this branch)
 
 - Add Prisma and a PostgreSQL schema for every model and relation above.
 - Add checked-in SQL migrations and a database client module.
 - Add environment validation for `DATABASE_URL` and the migration/direct URL.
-- Add PostgreSQL health/readiness checks without removing the existing MongoDB path yet.
-- Add isolated PostgreSQL test setup.
+- PostgreSQL health/readiness and Prisma connection lifecycle replace Mongoose in the application runtime.
+- Four checked-in SQL migrations are deployed to the linked Neon branch.
+- CI uses a disposable PostgreSQL 17 service and applies migrations before tests.
 
-### Phase 2 — data-access migration
+### Phase 2 — data-access migration (compatibility adapter implemented; CI verification required)
 
-- Replace Mongoose model imports and query operations throughout controllers, services, middleware, routes, seeders, realtime code, and tests.
+- Replace all 17 Mongoose model registrations with Prisma-backed adapters, migrate ObjectId validation to string-ID validation, and remove the Mongoose dependency from the backend. Controllers/services/realtime continue using the familiar model facade while the adapter translates it to Prisma.
 - Use Prisma transactions for operations that currently rely on multiple writes or counters (for example PR numbering, notifications/activity creation, and membership changes).
 - Preserve API response shape, including string `_id` values, populated user/repository fields, pagination, sorting, and error semantics.
 - Preserve case-insensitive email lookup and uniqueness behavior.
 - Keep Git filesystem/object operations outside the relational transaction boundary.
 
-### Phase 3 — repeatable data transfer
+### Phase 3 — repeatable data transfer (script implemented; execution pending source access)
 
 - Build an explicit, idempotent migration command that reads MongoDB using a one-time `MONGO_SOURCE_URI` and writes to PostgreSQL using `DATABASE_URL`.
 - Copy parent records before dependent records and preserve original ObjectId strings and timestamps.
@@ -104,15 +105,15 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Batch writes and use upserts so interrupted transfers can be safely resumed.
 - Produce a migration report with source/target counts, orphan checks, duplicate/constraint failures, and per-table status. Never log passwords, tokens, or full connection strings.
 
-### Phase 4 — verification
+### Phase 4 — verification (in progress)
 
-- Run the existing backend suite against PostgreSQL, not just unit tests against mocks.
+- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification; CI must pass before cutover.
 - Add parity tests for auth, repositories, issues, pull requests, reviews, comments, collaborators, organizations, teams, permissions, notifications, activity, tags, and releases.
 - Verify all foreign keys, unique constraints, case-insensitive email behavior, and transaction rollback.
 - Compare per-table row counts and sampled records before cutover.
 - Confirm Git repository data and object storage are unaffected.
 
-### Phase 5 — controlled cutover
+### Phase 5 — controlled cutover (not started)
 
 - Take a final MongoDB backup/export.
 - Briefly freeze application writes, run the final incremental/full idempotent import, and validate counts.
@@ -120,7 +121,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Deploy, then verify readiness, signup/login, repository CRUD, PR/review flows, permissions, notifications, realtime events, and Git operations.
 - Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted.
 
-### Phase 6 — cleanup
+### Phase 6 — cleanup (runtime Mongoose removal is implemented on this branch; final operational cleanup pending cutover)
 
 - Remove Mongoose dependencies, Mongo connection code, Mongo-only tests/configuration, and `MONGO_URI` requirement only after successful cutover.
 - Update README, deployment docs, seed scripts, and environment examples.
@@ -138,4 +139,4 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 
 ## Exit criteria
 
-The migration is complete only when the deployed API uses PostgreSQL exclusively, all persisted model families and relations have been transferred and reconciled, the full backend integration suite passes against PostgreSQL, the frontend sign-in and core collaboration flows work, and MongoDB is no longer required at runtime.
+The migration is complete only when the converted backend and full integration suite pass against PostgreSQL, all source MongoDB data is imported and reconciled, the deployed API is cut over and its auth/collaboration/Git flows are verified, and MongoDB is no longer required at runtime. The current branch does not claim data import or production cutover.
