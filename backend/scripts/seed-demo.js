@@ -35,8 +35,10 @@ async function main() {
         throw new Error("Demo identity collision for " + spec.email + "; no records were changed.");
       }
       const existing = existingByName || existingByEmail;
+      const updateData = { name: spec.name, bio: spec.bio };
+      if (process.env.DEMO_SEED_RESET_PASSWORD === "true") updateData.password = passwordHash;
       users[spec.userName] = existing
-        ? await tx.user.update({ where: { id: existing.id }, data: { name: spec.name, bio: spec.bio } })
+        ? await tx.user.update({ where: { id: existing.id }, data: updateData })
         : await tx.user.create({ data: { ...spec, password: passwordHash } });
     }
 
@@ -284,7 +286,6 @@ async function main() {
 
   console.log("DEMO_SEED_RESULT=" + JSON.stringify(result));
   console.log("DEMO_LOGIN_EMAIL=sanjeev@example.com");
-  console.log("DEMO_LOGIN_PASSWORD=" + DEMO_PASSWORD);
 }
 
 main()
