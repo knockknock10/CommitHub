@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import dotenv from "dotenv";
 import bcrypt from "bcryptjs";
 import fs from "fs";
@@ -1874,8 +1873,7 @@ router.get("/", (req, res) => {
 
 export default router;
 `,
-        "scripts/seed.js": `import mongoose from "mongoose";
-import Product from "../src/models/Product.js";
+        "scripts/seed.js": `import mongoose from "mongoose";\nimport Product from "../src/models/Product.js";
 
 await mongoose.connect("mongodb://localhost:27017/ecommerce");
 
@@ -2340,7 +2338,8 @@ export default mongoose.model("Comment", commentSchema);
     log(`Team memberships:   ${await TeamMembership.countDocuments()}`);
     log(`Notifications:      ${await Notification.countDocuments()}`);
 
-    await mongoose.disconnect();
+    const { default: prisma } = await import("./config/prisma.js");
+    await prisma.$disconnect();
     process.exit(0);
 };
 

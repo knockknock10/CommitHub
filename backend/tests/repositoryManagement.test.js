@@ -1,3 +1,5 @@
+import { newObjectId } from "./helpers/ids.js";
+import { connectTestDB, dropDatabase, disconnectTestDB } from "./helpers/db.js";
 import {
     after,
     before,
@@ -6,7 +8,6 @@ import {
     it
 } from "node:test";
 import assert from "node:assert/strict";
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
@@ -20,9 +21,6 @@ import repositoryRoutes from "../routes/repositoryRoutes.js";
 
 dotenv.config();
 
-const mongoUri =
-    process.env.MONGO_URI_TEST ||
-    process.env.MONGO_URI.replace("/commithub?", "/commithub_test?");
 
 const app = express();
 
@@ -79,19 +77,14 @@ const createComment = async (issueId) =>
     });
 
 before(async () => {
-    await mongoose.connect(mongoUri);
+    await connectTestDB();
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
 beforeEach(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        Issue.deleteMany({}),
-        Comment.deleteMany({})
-    ]);
+    await dropDatabase();
 
     owner = await User.create({
         userName: "owneruser",
@@ -108,17 +101,12 @@ beforeEach(async () => {
 });
 
 after(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        Issue.deleteMany({}),
-        Comment.deleteMany({})
-    ]);
+    await dropDatabase();
 
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
-    await mongoose.connection.db.dropDatabase();
-    await mongoose.disconnect();
+    await dropDatabase();
+    await disconnectTestDB();
 });
 
 describe("updateRepository", () => {
@@ -147,7 +135,7 @@ describe("updateRepository", () => {
 
     it("returns 404 when the repository does not exist", async () => {
         const response = await jsonRequest(
-            `/api/repositories/${new mongoose.Types.ObjectId()}`,
+            `/api/repositories/${newObjectId()}`,
             "PATCH",
             { name: "newname" },
             ownerToken
@@ -371,7 +359,7 @@ describe("deleteRepository", () => {
 
     it("returns 404 when the repository does not exist", async () => {
         const response = await jsonRequest(
-            `/api/repositories/${new mongoose.Types.ObjectId()}`,
+            `/api/repositories/${newObjectId()}`,
             "DELETE",
             null,
             ownerToken
@@ -435,6 +423,32 @@ describe("deleteRepository", () => {
             await Issue.countDocuments({ repository: repo._id }),
             0
         );
+    });
+
+    it("atomically removes a deleted repository from repository and star arrays", async () => {
+        const repo = await createRepo("array-cleanup-repo", "public");
+        await User.collection.updateOne(
+            { _id: owner._id },
+            { $addToSet: { repositories: repo._id, starRepo: repo._id } }
+        );
+        await User.collection.updateOne(
+            { _id: other._id },
+            { $addToSet: { starRepo: repo._id } }
+        );
+
+        const response = await jsonRequest(
+            "/api/repositories/" + repo._id,
+            "DELETE",
+            null,
+            ownerToken
+        );
+        assert.equal(response.status, 200);
+
+        const refreshedOwner = await User.findById(owner._id);
+        const refreshedOther = await User.findById(other._id);
+        assert.equal(refreshedOwner.repositories.includes(repo._id), false);
+        assert.equal(refreshedOwner.starRepo.includes(repo._id), false);
+        assert.equal(refreshedOther.starRepo.includes(repo._id), false);
     });
 
     it("pulls the deleted repository from every user's starRepo", async () => {
@@ -686,7 +700,7 @@ describe("getRepositoryById", () => {
 
     it("returns 404 when the repository does not exist", async () => {
         const response = await jsonRequest(
-            `/api/repositories/${new mongoose.Types.ObjectId()}`,
+            `/api/repositories/${newObjectId()}`,
             "GET",
             null,
             ownerToken
@@ -797,7 +811,7 @@ describe("starRepository", () => {
 
     it("returns 404 when the repository does not exist", async () => {
         const response = await jsonRequest(
-            `/api/repositories/${new mongoose.Types.ObjectId()}/star`,
+            `/api/repositories/${newObjectId()}/star`,
             "PATCH",
             null,
             ownerToken
@@ -911,7 +925,7 @@ describe("unstarRepository", () => {
 
     it("returns 404 when the repository does not exist", async () => {
         const response = await jsonRequest(
-            `/api/repositories/${new mongoose.Types.ObjectId()}/unstar`,
+            `/api/repositories/${newObjectId()}/unstar`,
             "PATCH",
             null,
             ownerToken

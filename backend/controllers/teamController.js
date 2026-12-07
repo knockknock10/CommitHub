@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Organization from "../models/organizationModel.js";
 import Team from "../models/teamModel.js";
 import TeamMembership from "../models/teamMembershipModel.js";
@@ -58,7 +58,7 @@ export const createTeam = async (req, res) => {
     try {
         const { organizationId, name, description } = req.body;
 
-        if (!organizationId || !mongoose.Types.ObjectId.isValid(organizationId)) {
+        if (!organizationId || !isValidObjectId(organizationId)) {
             return res.status(400).json({
                 message: "Valid organization ID is required"
             });
@@ -108,13 +108,13 @@ export const addTeamMember = async (req, res) => {
     try {
         const { teamId, userId, role } = req.body;
 
-        if (!teamId || !mongoose.Types.ObjectId.isValid(teamId)) {
+        if (!teamId || !isValidObjectId(teamId)) {
             return res.status(400).json({
                 message: "Valid team ID is required"
             });
         }
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (!userId || !isValidObjectId(userId)) {
             return res.status(400).json({
                 message: "Valid user ID is required"
             });
@@ -176,13 +176,13 @@ export const removeTeamMember = async (req, res) => {
     try {
         const { teamId, userId } = req.body;
 
-        if (!teamId || !mongoose.Types.ObjectId.isValid(teamId)) {
+        if (!teamId || !isValidObjectId(teamId)) {
             return res.status(400).json({
                 message: "Valid team ID is required"
             });
         }
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (!userId || !isValidObjectId(userId)) {
             return res.status(400).json({
                 message: "Valid user ID is required"
             });

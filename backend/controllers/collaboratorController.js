@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Collaborator, { COLLABORATOR_ROLES } from "../models/collaboratorModel.js";
 import User from "../models/userModel.js";
 import Repository from "../models/repoModel.js";
@@ -68,7 +68,7 @@ export const addCollaborator = async (req, res) => {
 
         const { userId, role } = req.body;
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (!userId || !isValidObjectId(userId)) {
             return res.status(400).json({
                 message: "Valid user ID is required"
             });
@@ -166,7 +166,7 @@ export const updateCollaborator = async (req, res) => {
         const { userId } = req.params;
         const { role } = req.body;
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (!userId || !isValidObjectId(userId)) {
             return res.status(400).json({
                 message: "Valid user ID is required"
             });
@@ -246,7 +246,7 @@ export const removeCollaborator = async (req, res) => {
 
         const { userId } = req.params;
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (!userId || !isValidObjectId(userId)) {
             return res.status(400).json({
                 message: "Valid user ID is required"
             });
@@ -304,7 +304,7 @@ export const getMyCollaboratorRole = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid repository ID"
             });

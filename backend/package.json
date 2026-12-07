@@ -10,8 +10,16 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "test": "node --test tests/*.test.js",
-    "ch": "node cli/ch.js"
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "ch": "node cli/ch.js",
+    "db:generate": "prisma generate",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
+    "db:verify": "node scripts/verify-postgres.js",
+    "db:import:mongodb": "node scripts/migrate-mongodb-to-postgres.js",
+    "db:verify-adapter": "node scripts/verify-model-adapter.js",
+    "postinstall": "prisma generate",
+    "prestart": "node scripts/migrate-on-cutover.js"
   },
   "keywords": [
     "version-control",
@@ -24,18 +32,26 @@
     "cli"
   ],
   "overrides": {
-    "fast-xml-parser": "^5.5.5"
+    "fast-xml-parser": "^5.5.5",
+    "effect": "3.22.1"
   },
   "author": "Sanjeev Kr",
   "license": "MIT",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.893.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.3.1",
+    "mongodb": "^7.10.0",
+    "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "socket.io": "^4.8.3"
+  },
+  "engines": {
+    "node": ">=22.18.0 <25"
   }
 }

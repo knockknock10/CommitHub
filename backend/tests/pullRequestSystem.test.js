@@ -1,3 +1,5 @@
+import { newObjectId } from "./helpers/ids.js";
+import { connectTestDB, dropDatabase, disconnectTestDB } from "./helpers/db.js";
 import {
     after,
     before,
@@ -9,7 +11,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
@@ -34,9 +35,6 @@ const storageRoot = fs.mkdtempSync(
 
 process.env.REPO_STORAGE_ROOT = storageRoot;
 
-const mongoUri =
-    process.env.MONGO_URI_TEST ||
-    process.env.MONGO_URI.replace("/commithub?", "/commithub_pr_test?");
 
 const app = express();
 
@@ -205,6 +203,14 @@ const prCommentRequest = (repository, number, body, token) =>
         token
     );
 
+const prReviewUpdateRequest = (repository, number, reviewId, body, token) =>
+    jsonRequest(
+        `/api/repositories/${repository._id}/pull-requests/${number}/reviews/${reviewId}`,
+        "PATCH",
+        body,
+        token
+    );
+
 const prMergeRequest = (repository, number, token) =>
     jsonRequest(
         `/api/repositories/${repository._id}/pull-requests/${number}/merge`,
@@ -250,20 +256,14 @@ const openPullRequest = async (
     );
 
 before(async () => {
-    await mongoose.connect(mongoUri);
+    await connectTestDB();
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
 beforeEach(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        PullRequest.deleteMany({}),
-        Activity.deleteMany({}),
-        Notification.deleteMany({})
-    ]);
+    await dropDatabase();
 
     await fs.promises.rm(storageRoot, { recursive: true, force: true });
     await fs.promises.mkdir(storageRoot, { recursive: true });
@@ -283,20 +283,14 @@ beforeEach(async () => {
 });
 
 after(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        PullRequest.deleteMany({}),
-        Activity.deleteMany({}),
-        Notification.deleteMany({})
-    ]);
+    await dropDatabase();
 
     await fs.promises.rm(storageRoot, { recursive: true, force: true });
 
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
-    await mongoose.connection.db.dropDatabase();
-    await mongoose.disconnect();
+    await dropDatabase();
+    await disconnectTestDB();
 });
 
 describe("pull request creation", () => {
@@ -320,7 +314,7 @@ describe("pull request creation", () => {
 
     it("returns 404 when the repository does not exist", async () => {
         const response = await prCreateRequest(
-            { _id: new mongoose.Types.ObjectId() },
+            { _id: newObjectId() },
             { sourceBranch: "dev", targetBranch: "main", title: "t" },
             ownerToken
         );
@@ -1033,6 +1027,57 @@ describe("pull request reviews", () => {
         assert.equal(
             stored.reviews[0].reviewer.toString(),
             other._id.toString()
+        );
+    });
+
+
+    it("allows the original reviewer to update an embedded review by its generated id", async () => {
+        const repo = await setupFastForwardRepo();
+        const created = await openPullRequest(repo);
+        const number = (await created.json()).number;
+        const submitted = await prReviewRequest(
+            repo,
+            number,
+            { state: "commented", comment: "initial review" },
+            otherToken
+        );
+        assert.equal(submitted.status, 201);
+        const original = await submitted.json();
+        assert.match(original.id, /^[a-f0-9]{24}$/);
+        assert.ok(original.createdAt);
+        assert.ok(original.updatedAt);
+
+        const revised = await prReviewUpdateRequest(
+            repo,
+            number,
+            original.id,
+            { state: "approved", comment: "looks good now" },
+            otherToken
+        );
+        assert.equal(revised.status, 200);
+        const revisedBody = await revised.json();
+        assert.equal(revisedBody.id, original.id, "review identity must be preserved across updates");
+        assert.equal(revisedBody.state, "approved");
+        assert.equal(revisedBody.comment, "looks good now");
+        assert.equal(revisedBody.reviewer.userName, "otheruser");
+        assert.ok(revisedBody.updatedAt);
+
+        const stored = await PullRequest.findOne({ repository: repo._id, number });
+        assert.equal(stored.reviews.id(original.id).state, "approved");
+        const updatedAtBeforeNoOp = stored.reviews.id(original.id).updatedAt;
+        const noOpUpdate = await prReviewUpdateRequest(
+            repo,
+            number,
+            original.id,
+            { state: "approved", comment: "looks good now" },
+            otherToken
+        );
+        assert.equal(noOpUpdate.status, 200);
+        const afterNoOp = await PullRequest.findOne({ repository: repo._id, number });
+        assert.equal(
+            new Date(afterNoOp.reviews.id(original.id).updatedAt).getTime(),
+            new Date(updatedAtBeforeNoOp).getTime(),
+            "a no-op review update must not bump updatedAt"
         );
     });
 });

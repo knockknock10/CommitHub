@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Repository from "../models/repoModel.js";
 import { getUserRepositoryRole, roleHasPermission, PERMISSIONS } from "../services/permissionService.js";
 import OrganizationMembership from "../models/organizationMembershipModel.js";
@@ -8,14 +8,14 @@ import OrganizationMembership from "../models/organizationMembershipModel.js";
 export const authorizeRepository = async (req, res, writeOperation) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         res.status(400).json({
             message: "Invalid repository ID"
         });
         return null;
     }
 
-    const repository = await Repository.findById(id);
+    const repository = await Repository.findById(id.toLowerCase());
 
     if (!repository) {
         res.status(404).json({
@@ -117,14 +117,14 @@ export const canWriteRepository = async (userId, repository) => {
 export const authorizeRepositoryPermission = async (req, res, permission) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         res.status(400).json({
             message: "Invalid repository ID"
         });
         return null;
     }
 
-    const repository = await Repository.findById(id);
+    const repository = await Repository.findById(id.toLowerCase());
 
     if (!repository) {
         res.status(404).json({

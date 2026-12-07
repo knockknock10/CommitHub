@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Activity, {
     ACTIVITY_TYPES
 } from "../models/activityModel.js";
@@ -106,7 +106,7 @@ export const getGlobalActivity = async (req, res) => {
            to repositories the requester is allowed to see so private
            repository activity never leaks through a profile feed. */
         if (req.query.actor) {
-            if (!mongoose.Types.ObjectId.isValid(req.query.actor)) {
+            if (!isValidObjectId(req.query.actor)) {
                 return res.status(400).json({
                     message: "Invalid actor"
                 });
