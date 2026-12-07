@@ -165,9 +165,9 @@ const Topbar = ({ onToggleSidebar, hideSearch = false }) => {
                     <MenuIcon size={18} />
                 </button>
 
-                <Link to="/" className="topbar-brand" aria-label="CommitHub home">
+                <Link to="/" className="topbar-brand" aria-label="Branchline home">
                     <Logo size={22} className="topbar-brand-mark" />
-                    <span className="topbar-brand-name">CommitHub</span>
+                    <span className="topbar-brand-name">Branchline</span>
                 </Link>
 
                 <div className="search-wrapper">

@@ -47,7 +47,7 @@ api.interceptors.response.use(
         const isOffline = !error.response && (error.code === "ERR_NETWORK" || error.message.includes("unreachable"));
 
         if (isOffline) {
-            console.warn("[Offline] Cannot reach the CommitHub server");
+            console.warn("[Offline] Cannot reach the Branchline server");
             return Promise.reject({ offline: true, message: "Server unreachable" });
         }
 
