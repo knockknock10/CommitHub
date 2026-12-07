@@ -7,6 +7,7 @@ import { IssueIcon, CheckIcon, MessageIcon, SearchIcon } from "../components/ui/
 import { fetchRepositories, fetchCollaboratingRepositories } from "../api/repositoryApi";
 import { getIssues } from "../api/issueApi";
 
+import "../styles/repositories.css";
 import "../styles/issues.css";
 
 const Issues = () => {

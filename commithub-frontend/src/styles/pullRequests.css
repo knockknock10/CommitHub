@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .pull-requests-page {
-    max-width: 1000px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
 }
 
 .pr-header {
@@ -79,8 +79,6 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--text-faint);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
 }
 
 .pr-item {

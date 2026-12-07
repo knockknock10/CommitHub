@@ -39,8 +39,8 @@ const Permissions = () => {
                                     {row.grants.map((granted, index) => (
                                         <td key={roles[index]}>
                                             {granted
-                                                ? <span className="ch-yes" aria-label="Allowed">Yes</span>
-                                                : <span className="ch-no" aria-label="Not allowed">&ndash;</span>}
+                                                ? <svg className="ch-yes" viewBox="0 0 16 16" width="16" height="16" fill="none" role="img" aria-label="Allowed"><path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                                : <span className="ch-no" role="img" aria-label="Not allowed">&ndash;</span>}
                                         </td>
                                     ))}
                                 </tr>

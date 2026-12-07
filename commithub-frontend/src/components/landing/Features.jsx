@@ -37,30 +37,30 @@ const areas = [
     }
 ];
 
-const Features = () => {
-    return (
-        <section className="ch-section" id="features">
-            <div className="ch-container">
+const Features = () => (
+    <section className="ch-section" id="features">
+        <div className="ch-container ch-split">
+            <div className="ch-split-head">
                 <h2 className="ch-h2">What it covers</h2>
                 <p className="ch-lede">
                     A Git-style workflow modelled in the application. It does not
                     implement the Git wire protocol.
                 </p>
-                <div className="ch-areas">
-                    {areas.map((area) => (
-                        <div key={area.title} className="ch-area">
-                            <h3 className="ch-h3">{area.title}</h3>
-                            <ul>
-                                {area.items.map((item) => (
-                                    <li key={item}>{item}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
-                </div>
             </div>
-        </section>
-    );
-};
+            <div className="ch-rows">
+                {areas.map((area) => (
+                    <div key={area.title} className="ch-row">
+                        <h3 className="ch-h3">{area.title}</h3>
+                        <ul>
+                            {area.items.map((item) => (
+                                <li key={item}>{item}</li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
+            </div>
+        </div>
+    </section>
+);
 
 export default Features;

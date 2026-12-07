@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .activity-page {
-    max-width: 1000px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
 }
 
 /* ---- Page header ------------------------------------------------------- */
@@ -77,8 +77,6 @@
     padding: 12px 16px 6px;
     font-size: 10px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     color: var(--text-faint);
     border-top: 1px solid var(--border-subtle);
 }

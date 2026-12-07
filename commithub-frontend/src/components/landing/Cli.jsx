@@ -24,7 +24,15 @@ const Cli = () => {
                     </p>
                 </div>
                 <pre className="ch-terminal" aria-label="Example command line session">
-                    <code>{session}</code>
+                    <code>
+                        {session.split("\n").map((line, i) => (
+                            <span key={i} className="ch-term-line">
+                                <span className="ch-term-prompt">$</span>
+                                {line.slice(1)}
+                                {"\n"}
+                            </span>
+                        ))}
+                    </code>
                 </pre>
             </div>
         </section>

@@ -278,12 +278,12 @@
 
 .home-repo-visibility.public {
     color: var(--success);
-    border-color: rgba(35, 134, 54, 0.45);
+    border-color: var(--success-border);
 }
 
 .home-repo-visibility.private {
     color: var(--accent);
-    border-color: rgba(88, 166, 255, 0.4);
+    border-color: var(--accent-border);
 }
 
 .home-repo-row-desc {
@@ -352,8 +352,6 @@
 .home-status-chip {
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     padding: 1px 7px;
     border-radius: 999px;
     border: 1px solid var(--border);
@@ -362,12 +360,12 @@
 
 .home-status-chip.open {
     color: var(--success);
-    border-color: rgba(35, 134, 54, 0.45);
+    border-color: var(--success-border);
 }
 
 .home-status-chip.closed {
     color: var(--danger);
-    border-color: rgba(218, 54, 51, 0.45);
+    border-color: var(--danger-border);
 }
 
 .home-status-chip.merged {

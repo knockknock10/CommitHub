@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .repo-page {
-    max-width: 1000px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
 }
 
 /* ---- Loading / error states ---------------------------------------------- */
@@ -72,8 +72,6 @@
     padding: 2px 8px;
     font-size: var(--fs-xs);
     font-weight: 600;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
     color: var(--text-muted);
     border: 1px solid var(--border);
     border-radius: var(--radius-pill);
@@ -440,8 +438,6 @@
 .repo-info-row dt {
     font-size: var(--fs-xs);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--text-muted);
 }
 
@@ -760,8 +756,6 @@
     padding: 0 var(--space-md);
     font-size: var(--fs-xs);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     text-align: left;
     color: var(--text-muted);
     background: var(--surface);

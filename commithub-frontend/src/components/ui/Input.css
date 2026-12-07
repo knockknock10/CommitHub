@@ -14,8 +14,6 @@
     font-weight: 600;
     color: var(--text-primary);
     text-align: left;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .ui-input {

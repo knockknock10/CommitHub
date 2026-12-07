@@ -1,11 +1,13 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./index.css";
 import "./styles/landing.css";
 import "./styles/auth.css";
+import "./components/ui/Button.css";
+import { ThemeProvider } from "./context/ThemeContext.jsx";
 import {
     AuthProvider
 } from "./context/AuthContext.jsx";
@@ -19,11 +21,13 @@ ReactDOM.createRoot(
 ).render(
     <React.StrictMode>
         <ErrorBoundary>
+            <ThemeProvider>
             <AuthProvider>
                 <SocketProvider>
                     <App />
                 </SocketProvider>
             </AuthProvider>
+            </ThemeProvider>
         </ErrorBoundary>
     </React.StrictMode>
 );

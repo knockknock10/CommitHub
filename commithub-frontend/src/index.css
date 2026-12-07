@@ -1,81 +1,87 @@
 /* ============================================================================
-   CommitHub — Global Design System
-   "GitHub Professional" — Carbon graphite, signal blue, instrument density.
-   A developer platform designed for precision and scale.
+   CommitHub — Design System
+   Light-first, editorial precision. Ink on cool paper, one cobalt accent,
+   hairline borders. Status colours (green, red, amber, violet) carry meaning
+   only and are never used for decoration. A dark theme is selected with
+   [data-theme="dark"] on <html> (set before first paint, see index.html).
    ========================================================================== */
 
 :root {
-    color-scheme: dark;
+    color-scheme: light;
 
-    /* ------------------------------------------------------------------
-       IDENTITY — GitHub Professional Dark
-       ------------------------------------------------------------------ */
-
-    /* ---- Surfaces ---------------------------------------------------- */
-    --bg: #0d1117;
-    --surface: #161b22;
-    --surface-elevated: #21262d;
-    --surface-hover: #1c2128;
-    --surface-active: #30363d;
-    --border-subtle: #21262d;
-    --border: #30363d;
-    --border-strong: #444c56;
+    /* ---- Surfaces ----------------------------------------------------- */
+    --bg-canvas: #f5f6f8;          /* app shell, sidebar */
+    --bg: #ffffff;                 /* content sheet */
+    --surface: #ffffff;
+    --surface-muted: #fafbfc;
+    --surface-elevated: #f1f3f6;
+    --surface-hover: #f3f4f7;
+    --surface-active: #e8ebf0;
+    --border-subtle: #eceef2;
+    --border: #e0e3e9;
+    --border-strong: #c9cfd9;
 
     /* ---- Text --------------------------------------------------------- */
-    --text: #8b949e;
-    --text-primary: #c9d1d9;
-    --text-strong: #f0f6fc;
-    --text-muted: #8b949e;
-    --text-faint: #484f58;
+    --text: #3a4252;
+    --text-primary: #1e2430;
+    --text-strong: #0c1017;
+    --text-main: var(--text-primary);
+    --text-muted: #5a6475;
+    --text-faint: #8590a0;
 
-    /* ---- Brand accent — GitHub Blue ----------------------------------- */
-    --accent: #58a6ff;
-    --accent-hover: #79c0ff;
-    --accent-active: #1f6feb;
-    --accent-soft: rgba(88, 166, 255, 0.1);
-    --accent-soft-strong: rgba(88, 166, 255, 0.2);
-    --accent-border: rgba(88, 166, 255, 0.3);
-    --accent-ring: 0 0 0 3px rgba(88, 166, 255, 0.15);
+    /* ---- Accent: cobalt ----------------------------------------------- */
+    --accent: #2447f0;
+    --accent-hover: #1b38c9;
+    --accent-active: #152ca0;
+    --accent-soft: rgba(36, 71, 240, 0.07);
+    --accent-soft-strong: rgba(36, 71, 240, 0.13);
+    --accent-tint: rgba(36, 71, 240, 0.07);
+    --accent-border: rgba(36, 71, 240, 0.28);
+    --accent-ring: 0 0 0 3px rgba(36, 71, 240, 0.18);
+    --primary-color: var(--accent);
 
-    /* ---- Semantic ----------------------------------------------------- */
-    --success: #238636;
-    --success-hover: #2ea043;
-    --success-soft: rgba(35, 134, 54, 0.1);
-    --success-border: rgba(35, 134, 54, 0.3);
-    --warning: #d29922;
-    --warning-hover: #e3b341;
-    --warning-soft: rgba(210, 153, 34, 0.1);
-    --warning-border: rgba(210, 153, 34, 0.3);
-    --danger: #da3633;
-    --danger-hover: #f85149;
-    --danger-soft: rgba(218, 54, 51, 0.1);
-    --danger-border: rgba(218, 54, 51, 0.3);
-    --info: #388bfd;
-    --info-soft: rgba(56, 139, 253, 0.1);
-    --merged: #bc8cff;
-    --merged-soft: rgba(188, 140, 255, 0.1);
+    /* ---- Status (semantic only) --------------------------------------- */
+    --success: #17874f;
+    --success-hover: #126e40;
+    --success-soft: rgba(23, 135, 79, 0.09);
+    --success-border: rgba(23, 135, 79, 0.3);
+    --warning: #a85f00;
+    --warning-hover: #8c4f00;
+    --warning-soft: rgba(168, 95, 0, 0.09);
+    --warning-border: rgba(168, 95, 0, 0.3);
+    --danger: #cf2f3a;
+    --danger-hover: #b0222d;
+    --danger-soft: rgba(207, 47, 58, 0.08);
+    --danger-border: rgba(207, 47, 58, 0.3);
+    --info: var(--accent);
+    --info-soft: var(--accent-soft);
+    --info-border: var(--accent-border);
+    --merged: #6a4bd6;
+    --merged-soft: rgba(106, 75, 214, 0.09);
+    --merged-border: rgba(106, 75, 214, 0.3);
 
-    /* ---- Primary action buttons --------------------------------------- */
-    --btn-primary-bg: var(--success);
-    --btn-primary-hover: var(--success-hover);
-    --btn-primary-active: #1a6328;
+    /* ---- Primary action: ink ------------------------------------------ */
+    --btn-primary-bg: #0c1017;
+    --btn-primary-hover: #262d3a;
+    --btn-primary-active: #000000;
     --btn-primary-text: #ffffff;
 
     /* ---- Shape -------------------------------------------------------- */
-    --radius-sm: 3px;
-    --radius: 6px;
-    --radius-lg: 8px;
-    --radius-xl: 12px;
+    --radius-sm: 4px;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
     --radius-pill: 999px;
 
     /* ---- Elevation ---------------------------------------------------- */
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
-    --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.7);
+    --shadow-sm: 0 1px 2px rgba(12, 16, 23, 0.05);
+    --shadow-md: 0 1px 2px rgba(12, 16, 23, 0.04), 0 6px 16px -4px rgba(12, 16, 23, 0.1);
+    --shadow-lg: 0 2px 4px rgba(12, 16, 23, 0.04), 0 18px 44px -10px rgba(12, 16, 23, 0.22);
+    --shadow-sheet: 0 0 0 1px var(--border), 0 1px 2px rgba(12, 16, 23, 0.04);
 
     /* ---- Typography --------------------------------------------------- */
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
     --fs-xs: 11px;
     --fs-sm: 12px;
@@ -83,8 +89,8 @@
     --fs-md: 14px;
     --fs-lg: 16px;
     --fs-xl: 18px;
-    --fs-2xl: 20px;
-    --fs-3xl: 24px;
+    --fs-2xl: 22px;
+    --fs-3xl: 28px;
 
     /* ---- Spacing ------------------------------------------------------ */
     --space-xs: 4px;
@@ -96,14 +102,71 @@
     --space-3xl: 48px;
 
     /* ---- Motion ------------------------------------------------------- */
-    --duration-fast: 100ms;
+    --duration-fast: 120ms;
     --duration-base: 200ms;
-    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease: cubic-bezier(0.2, 0, 0, 1);
 
     /* ---- Layout ------------------------------------------------------- */
-    --topbar-h: 64px;
-    --sidebar-w: 240px;
+    --topbar-h: 56px;
+    --sidebar-w: 248px;
     --sidebar-w-collapsed: 64px;
+    --page-max: 1120px;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-canvas: #090b0f;
+    --bg: #0e1116;
+    --surface: #12161c;
+    --surface-muted: #0f1318;
+    --surface-elevated: #171c24;
+    --surface-hover: #161b22;
+    --surface-active: #1e2530;
+    --border-subtle: #1a2029;
+    --border: #232a35;
+    --border-strong: #323b49;
+
+    --text: #b7bfcc;
+    --text-primary: #d9dee7;
+    --text-strong: #f3f5f9;
+    --text-muted: #8f99a9;
+    --text-faint: #5f6a7a;
+
+    --accent: #7d96ff;
+    --accent-hover: #a2b4ff;
+    --accent-active: #5f7bf5;
+    --accent-soft: rgba(125, 150, 255, 0.1);
+    --accent-soft-strong: rgba(125, 150, 255, 0.18);
+    --accent-tint: rgba(125, 150, 255, 0.1);
+    --accent-border: rgba(125, 150, 255, 0.35);
+    --accent-ring: 0 0 0 3px rgba(125, 150, 255, 0.25);
+
+    --success: #3fcf8e;
+    --success-hover: #63dba5;
+    --success-soft: rgba(63, 207, 142, 0.11);
+    --success-border: rgba(63, 207, 142, 0.32);
+    --warning: #f2b24c;
+    --warning-hover: #f6c677;
+    --warning-soft: rgba(242, 178, 76, 0.11);
+    --warning-border: rgba(242, 178, 76, 0.32);
+    --danger: #ff6b74;
+    --danger-hover: #ff8f96;
+    --danger-soft: rgba(255, 107, 116, 0.11);
+    --danger-border: rgba(255, 107, 116, 0.32);
+    --merged: #ab94ff;
+    --merged-soft: rgba(171, 148, 255, 0.12);
+    --merged-border: rgba(171, 148, 255, 0.34);
+
+    --btn-primary-bg: #f3f5f9;
+    --btn-primary-hover: #ffffff;
+    --btn-primary-active: #d9dee7;
+    --btn-primary-text: #0c1017;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 6px 18px -4px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.7);
+    --shadow-sheet: 0 0 0 1px var(--border);
 }
 
 /* ---- Base reset -------------------------------------------------------- */
@@ -122,7 +185,7 @@ html {
 body {
     margin: 0;
     min-height: 100%;
-    background: var(--bg);
+    background: var(--bg-canvas);
     color: var(--text);
     font-family: var(--font-sans);
     font-size: var(--fs-base);
@@ -156,7 +219,7 @@ h5,
 h6 {
     font-weight: 600;
     color: var(--text-strong);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
 }
 
 a {
@@ -350,4 +413,26 @@ hr {
     to {
         transform: rotate(360deg);
     }
+}
+
+/* ---- Theme toggle ------------------------------------------------------ */
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.theme-toggle:hover {
+    color: var(--text-strong);
+    background: var(--surface-hover);
 }

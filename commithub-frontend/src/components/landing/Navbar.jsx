@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import Logo from "../ui/Logo";
+import ThemeToggle from "../ui/ThemeToggle";
 
 const NAV_LINKS = [
     { href: "#features", label: "Features" },
@@ -15,11 +17,7 @@ const Navbar = () => {
         <header className="ch-nav">
             <div className="ch-nav-inner">
                 <Link to="/" className="ch-nav-brand" onClick={close}>
-                    <svg viewBox="0 0 32 32" fill="none" width="18" height="18" className="ch-nav-mark" aria-hidden="true">
-                        <path d="M16 2L2 9l14 7 14-7-14-7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        <path d="M2 23l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        <path d="M2 16l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
+                    <Logo size={24} />
                     CommitHub
                 </Link>
                 <nav
@@ -37,10 +35,9 @@ const Navbar = () => {
                     </Link>
                 </nav>
                 <div className="ch-nav-right">
+                    <ThemeToggle />
                     <Link to="/login" className="ch-nav-signin">Sign in</Link>
-                    <Link to="/signup" className="ch-nav-cta">
-                        Get started
-                    </Link>
+                    <Link to="/signup" className="ch-nav-cta">Get started</Link>
                     <button
                         type="button"
                         className="ch-nav-toggle"

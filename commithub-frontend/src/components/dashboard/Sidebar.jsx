@@ -1,3 +1,4 @@
+import Logo from "../ui/Logo";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
     HomeIcon,
@@ -81,9 +82,7 @@ const Sidebar = ({ isOpen, onNavigate }) => {
                 }}
                 title="CommitHub"
             >
-                <span className="sidebar-logo-mark" aria-hidden="true">
-
-                </span>
+                <Logo size={24} className="sidebar-logo-mark" />
                 <span className="sidebar-logo-name">CommitHub</span>
             </div>
 

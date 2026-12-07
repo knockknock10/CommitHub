@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { loginUser, signupUser } from "../api/authApi";
+import Logo from "../components/ui/Logo";
+import LanesGraph from "../components/ui/LanesGraph";
+import ThemeToggle from "../components/ui/ThemeToggle";
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_-]{3,34}$/;
@@ -265,15 +268,28 @@ const AuthPage = () => {
 
     return (
         <div className="ch-auth-page">
-            <div className="ch-auth-shell">
-                <div className="ch-auth-brand">
-                    <svg viewBox="0 0 32 32" fill="none" width="26" height="26" aria-hidden="true">
-                        <path d="M16 2L2 9l14 7 14-7-14-7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M2 23l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M2 16l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span>CommitHub</span>
+            <aside className="ch-auth-aside" aria-hidden="true">
+                <Link to="/" className="ch-auth-aside-brand" tabIndex={-1}>
+                    <Logo size={26} />
+                    CommitHub
+                </Link>
+                <div className="ch-auth-aside-body">
+                    <LanesGraph />
+                    <p className="ch-auth-aside-text">
+                        Pull requests, review and merge rules in one place, enforced on the server.
+                    </p>
                 </div>
+            </aside>
+            <div className="ch-auth-main">
+              <div className="ch-auth-topline">
+                <Link to="/" className="ch-auth-back">Back to home</Link>
+                <ThemeToggle />
+              </div>
+              <div className="ch-auth-shell">
+                <Link to="/" className="ch-auth-brand">
+                    <Logo size={26} />
+                    <span>CommitHub</span>
+                </Link>
 
                 <main className="ch-auth-card">
                     <div className="ch-auth-head">
@@ -463,6 +479,7 @@ const AuthPage = () => {
                         />
                     )}
                 </main>
+              </div>
             </div>
         </div>
     );
