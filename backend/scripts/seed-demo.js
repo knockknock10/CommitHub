@@ -49,6 +49,13 @@ async function main() {
       update: { role: "OWNER" },
       create: { organization: org.id, user: users.sanjeevkumar.id, role: "OWNER" }
     });
+    for (const userKey of ["alexmorgan", "priyasharma", "danielchen", "emmawilson"]) {
+      await tx.organizationMembership.upsert({
+        where: { organization_user: { organization: org.id, user: users[userKey].id } },
+        update: { role: "MEMBER" },
+        create: { organization: org.id, user: users[userKey].id, role: "MEMBER" }
+      });
+    }
 
     const repos = {};
     for (const spec of repoSpecs) {
