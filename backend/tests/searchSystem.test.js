@@ -1,3 +1,4 @@
+import { connectTestDB, dropDatabase, disconnectTestDB } from "./helpers/db.js";
 import {
     after,
     before,
@@ -9,7 +10,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import mongoose from "mongoose";
 import dotenv from "dotenv";
 import express from "express";
 
@@ -25,9 +25,6 @@ const storageRoot = fs.mkdtempSync(
 );
 process.env.REPO_STORAGE_ROOT = storageRoot;
 
-const mongoUri =
-    process.env.MONGO_URI_TEST ||
-    process.env.MONGO_URI.replace("/commithub?", "/commithub_search_test?");
 
 const app = express();
 app.use(express.json({ limit: "4mb" }));
@@ -48,7 +45,7 @@ let owner;
 let ownerToken;
 
 before(async () => {
-    await mongoose.connect(mongoUri);
+    await connectTestDB();
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -70,8 +67,8 @@ after(async () => {
     await fs.promises.rm(storageRoot, { recursive: true, force: true });
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
-    await mongoose.connection.db.dropDatabase();
-    await mongoose.disconnect();
+    await dropDatabase();
+    await disconnectTestDB();
 });
 
 describe("Global search", () => {

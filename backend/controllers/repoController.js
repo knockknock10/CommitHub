@@ -1,4 +1,5 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
+import prisma from "../config/prisma.js";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -143,7 +144,7 @@ const validateWriteContent = (content) => {
 export const starRepository = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -160,8 +161,8 @@ export const starRepository = asyncHandler(async (req, res) => {
         throw new AppError("You do not have access to this repository", 403);
     }
 
-    // raw collection update: mongoose injects updatedAt via timestamps,
-    // which would make modifiedCount 1 even when nothing changed
+    // Use the raw atomic array update so no-op stars do not change the counter
+    // or report a modification through the timestamp field.
     const result = await User.collection.updateOne(
         { _id: req.user._id },
         { $addToSet: { starRepo: repository._id } }
@@ -202,7 +203,7 @@ export const starRepository = asyncHandler(async (req, res) => {
 export const unstarRepository = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -328,7 +329,7 @@ export const getRepositories = asyncHandler(async (req, res) => {
 export const getRepositoryById = asyncHandler(async (req,res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -407,7 +408,7 @@ export const getRepositoryById = asyncHandler(async (req,res) => {
 export const getRepositoryTree = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -500,7 +501,7 @@ export const getRepositoryTree = asyncHandler(async (req, res) => {
 export const getRepositoryFile = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidObjectId(id)) {
         throw new AppError("Invalid repository ID", 400);
     }
 
@@ -1049,7 +1050,7 @@ export const updateRepository = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid repository ID"
             });
@@ -1146,7 +1147,7 @@ export const deleteRepository = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid repository ID"
             });
@@ -1172,45 +1173,28 @@ export const deleteRepository = async (req, res) => {
             }
         }
 
-        const issues = await Issue.find({
-            repository: repository._id
-        });
-
-        const issueIds = issues.map((issue) => issue._id);
-
-        await Collaborator.deleteMany({ repository: repository._id });
-
-        await Comment.deleteMany({
-            issue: { $in: issueIds }
-        });
-
-        await Issue.deleteMany({
-            repository: repository._id
-        });
-
-        await User.updateMany({}, {
-            $pull: {
-                starRepo: repository._id,
-                repositories: repository._id
+        // Keep relational cascades and denormalized user arrays in one transaction.
+        await prisma.$transaction(async (tx) => {
+            if (repository.upstreamRepository) {
+                await tx.repository.updateMany({
+                    where: { id: repository.upstreamRepository },
+                    data: { forks: { decrement: 1 } }
+                });
             }
+
+            await tx.$executeRaw`
+                UPDATE "users"
+                SET
+                    "starRepo" = array_remove(COALESCE("starRepo", ARRAY[]::TEXT[]), ${repository._id}),
+                    "repositories" = array_remove(COALESCE("repositories", ARRAY[]::TEXT[]), ${repository._id}),
+                    "updatedAt" = CURRENT_TIMESTAMP
+                WHERE
+                    ${repository._id} = ANY(COALESCE("starRepo", ARRAY[]::TEXT[]))
+                    OR ${repository._id} = ANY(COALESCE("repositories", ARRAY[]::TEXT[]))
+            `;
+
+            await tx.repository.delete({ where: { id: repository._id } });
         });
-
-        /* a deleted repository's forks become independent: clear their
-           upstream link so they stand alone with their copied history */
-        await Repository.updateMany(
-            { upstreamRepository: repository._id },
-            { $set: { upstreamRepository: null } }
-        );
-
-        /* deleting a fork decrements its upstream's fork count */
-        if (repository.upstreamRepository) {
-            await Repository.updateOne(
-                { _id: repository.upstreamRepository },
-                { $inc: { forks: -1 } }
-            );
-        }
-
-        await Repository.findByIdAndDelete(repository._id);
 
         try {
             await removeRepoStorageDir(repository.owner, repository._id);

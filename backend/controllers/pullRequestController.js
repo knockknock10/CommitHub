@@ -1,6 +1,6 @@
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import PullRequest from "../models/pullRequestModel.js";
 import Repository from "../models/repoModel.js";
-import mongoose from "mongoose";
 import { authorizeRepository, authorizeRepositoryPermission, canReadRepository, canWriteRepository } from "../utils/repoAccess.js";
 import { PERMISSIONS } from "../services/permissionService.js";
 import { getRepoRoot } from "../utils/repoStorage.js";
@@ -154,7 +154,7 @@ export const createPullRequest = async (req, res) => {
             sourceRepository !== null &&
             sourceRepository !== ""
         ) {
-            if (!mongoose.Types.ObjectId.isValid(sourceRepository)) {
+            if (!isValidObjectId(sourceRepository)) {
                 return res.status(400).json({
                     message: "Invalid source repository"
                 });
@@ -1420,7 +1420,7 @@ export const updatePullRequestReview = async (req, res) => {
 
         const { reviewId } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(reviewId)) {
+        if (!isValidObjectId(reviewId)) {
             return res.status(400).json({
                 message: "Invalid review ID"
             });
@@ -1505,9 +1505,17 @@ export const updatePullRequestReview = async (req, res) => {
             protection
         });
 
+        const reviewChanged =
+            review.state !== state ||
+            review.comment !== comment ||
+            review.reviewedCommit !== sourceCommitId;
+
         review.state = state;
         review.comment = comment;
         review.reviewedCommit = sourceCommitId;
+        if (reviewChanged) {
+            review.updatedAt = new Date().toISOString();
+        }
 
         await pullRequest.save();
 

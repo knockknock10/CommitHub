@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Notification from "../models/notificationModel.js";
 
 const MAX_LIMIT = 100;
@@ -78,7 +78,7 @@ export const markNotificationRead = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid notification ID"
             });
@@ -132,7 +132,7 @@ export const deleteNotification = async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
+        if (!isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid notification ID"
             });

@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Organization from "../models/organizationModel.js";
 import OrganizationMembership from "../models/organizationMembershipModel.js";
 import User from "../models/userModel.js";
@@ -150,10 +150,15 @@ export const addOrganizationMember = async (req, res) => {
         }
 
         if (userId) {
-            if (!mongoose.Types.ObjectId.isValid(userId)) {
+            if (!isValidObjectId(userId)) {
                 return res.status(400).json({
                     message: "Valid user ID is required"
                 });
+            }
+            userId = userId.toLowerCase();
+            const targetUser = await User.findById(userId);
+            if (!targetUser) {
+                return res.status(404).json({ message: "User not found" });
             }
         } else if (userName) {
             const user = await User.findOne({ userName: userName.trim() });
@@ -230,7 +235,7 @@ export const removeOrganizationMember = async (req, res) => {
             });
         }
 
-        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+        if (!userId || !isValidObjectId(userId)) {
             return res.status(400).json({
                 message: "Valid user ID is required"
             });

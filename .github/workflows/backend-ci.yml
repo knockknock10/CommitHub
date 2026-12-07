@@ -25,15 +25,16 @@ jobs:
     timeout-minutes: 20
 
     services:
-      mongodb:
-        image: mongo:7
+      postgres:
+        image: postgres:17
         env:
-          MONGO_INITDB_ROOT_USERNAME: admin
-          MONGO_INITDB_ROOT_PASSWORD: password
+          POSTGRES_DB: commithub_test
+          POSTGRES_USER: commithub
+          POSTGRES_PASSWORD: commithub-ci-only-password
         ports:
-          - 27017:27017
+          - 5432:5432
         options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-cmd "pg_isready -U commithub -d commithub_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
@@ -43,10 +44,13 @@ jobs:
         working-directory: backend
 
     env:
-      MONGO_URI: mongodb://admin:password@127.0.0.1:27017/commithub?authSource=admin
       JWT_SECRET: commithub-ci-only-secret-that-is-not-used-outside-tests
       NODE_ENV: test
+      COMMIT_HUB_ALLOW_DISPOSABLE_DB_TESTS: '1'
       PORT: 5001
+      DATABASE_URL: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub_test?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub_test?schema=public
+      TEST_DATABASE_URL: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub_test?schema=public
 
     steps:
       - name: Check out repository
@@ -55,12 +59,24 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.22.1
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Apply PostgreSQL migrations
+        run: npm run db:migrate:deploy
+
+      - name: Verify PostgreSQL schema and relations
+        run: npm run db:verify
+
+      - name: Verify Prisma-backed model adapter
+        run: npm run db:verify-adapter
 
       - name: Run backend tests
         run: npm test

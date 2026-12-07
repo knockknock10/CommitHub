@@ -20,7 +20,6 @@ import organizationRoutes from "./routes/organizationRoutes.js";
 import teamRoutes from "./routes/teamRoutes.js";
 import orgRepoRoutes from "./routes/orgRepoRoutes.js";
 import { setupRealtime } from "./realtime/server.js";
-import mongoose from "mongoose";
 
 dotenv.config();
 
@@ -130,7 +129,7 @@ app.use(globalErrorHandler);
 const PORT = config.port;
 const startServer = async () => {
 
-    const missing = ["MONGO_URI", "JWT_SECRET"].filter((name) => !process.env[name]);
+    const missing = ["DATABASE_URL", "JWT_SECRET"].filter((name) => !process.env[name]);
     if (missing.length > 0) {
         console.error(`Missing required environment variables: ${missing.join(", ")}`);
         process.exit(1);
@@ -141,6 +140,12 @@ const startServer = async () => {
     }
 
     try {
+        if (config.isProduction && process.env.POSTGRES_CUTOVER_ENABLED !== "true") {
+            throw new Error(
+                "PostgreSQL production cutover is disabled. Import and reconcile the legacy data, then set POSTGRES_CUTOVER_ENABLED=true to activate the new runtime."
+            );
+        }
+
         await connectDB();
 
         const httpServer = http.createServer(app);
@@ -160,10 +165,10 @@ const startServer = async () => {
             httpServer.close(async () => {
                 console.log('HTTP server closed.');
                 try {
-                    await mongoose.connection.close();
-                    console.log('MongoDB connection closed.');
+                    await (await import("./config/prisma.js")).default.$disconnect();
+                    console.log('PostgreSQL connection closed.');
                 } catch (err) {
-                    console.error('Error closing MongoDB connection:', err);
+                    console.error('Error closing PostgreSQL connection:', err);
                 }
                 process.exit(0);
             });
@@ -179,7 +184,8 @@ const startServer = async () => {
         process.on('SIGINT', () => shutdown('SIGINT'));
 
     } catch (error) {
-        console.error(error);
+        console.error("Failed to start CommitHub API:", error);
+        process.exit(1);
     }
 };
 

@@ -1,0 +1,408 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// IDs intentionally remain 24-character strings so existing Mongo ObjectIds,
+// JWT claims, repository paths, and frontend URLs can be preserved verbatim.
+model User {
+  id            String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  userName      String   @unique
+  name          String   @default("")
+  bio           String   @default("")
+  email         String   @unique
+  password      String
+  repositories  String[] @default([])
+  followedUsers String[] @default([])
+  starRepo      String[] @default([])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  ownedRepositories       Repository[]             @relation("RepositoryOwner")
+  authoredPullRequests    PullRequest[]            @relation("PullRequestAuthor")
+  mergedPullRequests      PullRequest[]            @relation("PullRequestMergedBy")
+  authoredIssues          Issue[]                  @relation("IssueAuthor")
+  assignedIssues          Issue[]                  @relation("IssueAssignee")
+  issueComments           Comment[]                @relation("CommentAuthor")
+  reviewComments          ReviewComment[]          @relation("ReviewCommentAuthor")
+  resolvedReviewComments  ReviewComment[]          @relation("ReviewCommentResolver")
+  activities              Activity[]               @relation("ActivityActor")
+  receivedNotifications   Notification[]           @relation("NotificationRecipient")
+  sentNotifications       Notification[]           @relation("NotificationActor")
+  collaboratorEntries     Collaborator[]           @relation("CollaboratorUser")
+  collaboratorInvitations Collaborator[]           @relation("CollaboratorInvitedBy")
+  createdOrganizations    Organization[]           @relation("OrganizationOwner")
+  organizationMemberships OrganizationMembership[]
+  createdTeams            Team[]                   @relation("TeamCreator")
+  teamMemberships         TeamMembership[]
+  createdTags             Tag[]                    @relation("TagCreator")
+  releases                Release[]                @relation("ReleaseAuthor")
+
+  @@map("users")
+}
+
+model Repository {
+  id                 String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  name               String
+  description        String   @default("")
+  visibility         String   @default("public")
+  owner              String?  @db.VarChar(24)
+  organization       String?  @db.VarChar(24)
+  upstreamRepository String?  @db.VarChar(24)
+  stars              Int      @default(0)
+  forks              Int      @default(0)
+  branches           String[] @default([])
+  prCount            Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  ownerUser          User?                @relation("RepositoryOwner", fields: [owner], references: [id], onDelete: SetNull)
+  organizationRecord Organization?        @relation(fields: [organization], references: [id], onDelete: SetNull)
+  upstream           Repository?          @relation("RepositoryForks", fields: [upstreamRepository], references: [id], onDelete: SetNull)
+  forksOf            Repository[]         @relation("RepositoryForks")
+  pullRequests       PullRequest[]        @relation("PullRequestRepository")
+  sourcePullRequests PullRequest[]        @relation("PullRequestSourceRepository")
+  issues             Issue[]
+  reviewComments     ReviewComment[]
+  activities         Activity[]
+  notifications      Notification[]
+  collaborators      Collaborator[]
+  branchProtections  BranchProtection[]
+  releases           Release[]
+  tags               Tag[]
+  teamPermissions    TeamRepoPermission[]
+
+  @@index([owner, upstreamRepository, createdAt(sort: Desc)])
+  @@index([organization, upstreamRepository, createdAt(sort: Desc)])
+  @@index([organization, name])
+  @@map("repositories")
+}
+
+model PullRequest {
+  id                  String    @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  number              Int
+  repository          String    @db.VarChar(24)
+  sourceRepository    String?   @db.VarChar(24)
+  author              String    @db.VarChar(24)
+  sourceBranch        String
+  targetBranch        String
+  title               String
+  description         String    @default("")
+  status              String    @default("open")
+  reviews             Json      @default("[]")
+  comments            Json      @default("[]")
+  mergedAt            DateTime?
+  mergedBy            String?   @db.VarChar(24)
+  mergeSourceCommitId String?
+  mergeCommitId       String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  repositoryRecord       Repository      @relation("PullRequestRepository", fields: [repository], references: [id], onDelete: Cascade)
+  sourceRepositoryRecord Repository?     @relation("PullRequestSourceRepository", fields: [sourceRepository], references: [id], onDelete: SetNull)
+  authorUser             User            @relation("PullRequestAuthor", fields: [author], references: [id], onDelete: Restrict)
+  mergedByUser           User?           @relation("PullRequestMergedBy", fields: [mergedBy], references: [id], onDelete: SetNull)
+  reviewComments         ReviewComment[]
+  activities             Activity[]
+  notifications          Notification[]
+
+  @@unique([repository, number])
+  @@index([repository, status, number(sort: Desc)])
+  @@index([repository, sourceRepository, sourceBranch, targetBranch, status])
+  @@index([author])
+  @@map("pull_requests")
+}
+
+model Issue {
+  id          String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  title       String
+  description String
+  status      String   @default("open")
+  repository  String   @db.VarChar(24)
+  label       String   @default("bug")
+  author      String?  @db.VarChar(24)
+  assignee    String?  @db.VarChar(24)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  repositoryRecord Repository     @relation(fields: [repository], references: [id], onDelete: Cascade)
+  authorUser       User?          @relation("IssueAuthor", fields: [author], references: [id], onDelete: SetNull)
+  assigneeUser     User?          @relation("IssueAssignee", fields: [assignee], references: [id], onDelete: SetNull)
+  comments         Comment[]
+  activities       Activity[]
+  notifications    Notification[]
+
+  @@index([repository, status, createdAt(sort: Desc)])
+  @@index([assignee])
+  @@map("issues")
+}
+
+model Comment {
+  id        String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  content   String
+  author    String   @db.VarChar(24)
+  issue     String   @db.VarChar(24)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  authorUser    User           @relation("CommentAuthor", fields: [author], references: [id], onDelete: Cascade)
+  issueRecord   Issue          @relation(fields: [issue], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([issue, createdAt])
+  @@map("issue_comments")
+}
+
+model ReviewComment {
+  id            String    @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  pullRequest   String    @db.VarChar(24)
+  repository    String    @db.VarChar(24)
+  author        String    @db.VarChar(24)
+  commit        String
+  filePath      String
+  line          Int?
+  side          String?   @default("RIGHT")
+  body          String
+  parentComment String?   @db.VarChar(24)
+  review        String?   @db.VarChar(24)
+  resolved      Boolean   @default(false)
+  resolvedBy    String?   @db.VarChar(24)
+  resolvedAt    DateTime?
+  outdated      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  pullRequestRecord PullRequest     @relation(fields: [pullRequest], references: [id], onDelete: Cascade)
+  repositoryRecord  Repository      @relation(fields: [repository], references: [id], onDelete: Cascade)
+  authorUser        User            @relation("ReviewCommentAuthor", fields: [author], references: [id], onDelete: Cascade)
+  parent            ReviewComment?  @relation("ReviewCommentThread", fields: [parentComment], references: [id], onDelete: SetNull)
+  replies           ReviewComment[] @relation("ReviewCommentThread")
+  resolver          User?           @relation("ReviewCommentResolver", fields: [resolvedBy], references: [id], onDelete: SetNull)
+
+  @@index([pullRequest, filePath, line])
+  @@index([pullRequest, resolved, createdAt])
+  @@index([pullRequest, parentComment])
+  @@index([repository, author, createdAt(sort: Desc)])
+  @@map("review_comments")
+}
+
+model Activity {
+  id          String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  actor       String   @db.VarChar(24)
+  type        String
+  repository  String   @db.VarChar(24)
+  issue       String?  @db.VarChar(24)
+  pullRequest String?  @db.VarChar(24)
+  tag         String?  @db.VarChar(24)
+  release     String?  @db.VarChar(24)
+  commitId    String?
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  actorUser         User         @relation("ActivityActor", fields: [actor], references: [id], onDelete: Cascade)
+  repositoryRecord  Repository   @relation(fields: [repository], references: [id], onDelete: Cascade)
+  issueRecord       Issue?       @relation(fields: [issue], references: [id], onDelete: SetNull)
+  pullRequestRecord PullRequest? @relation(fields: [pullRequest], references: [id], onDelete: SetNull)
+  tagRecord         Tag?         @relation(fields: [tag], references: [id], onDelete: SetNull)
+  releaseRecord     Release?     @relation(fields: [release], references: [id], onDelete: SetNull)
+
+  @@index([repository, createdAt(sort: Desc)])
+  @@index([actor, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([issue])
+  @@index([pullRequest])
+  @@map("activities")
+}
+
+model Notification {
+  id          String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  recipient   String   @db.VarChar(24)
+  actor       String   @db.VarChar(24)
+  type        String
+  repository  String   @db.VarChar(24)
+  issue       String?  @db.VarChar(24)
+  pullRequest String?  @db.VarChar(24)
+  comment     String?  @db.VarChar(24)
+  release     String?  @db.VarChar(24)
+  read        Boolean  @default(false)
+  message     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  recipientUser     User         @relation("NotificationRecipient", fields: [recipient], references: [id], onDelete: Cascade)
+  actorUser         User         @relation("NotificationActor", fields: [actor], references: [id], onDelete: Cascade)
+  repositoryRecord  Repository   @relation(fields: [repository], references: [id], onDelete: Cascade)
+  issueRecord       Issue?       @relation(fields: [issue], references: [id], onDelete: SetNull)
+  pullRequestRecord PullRequest? @relation(fields: [pullRequest], references: [id], onDelete: SetNull)
+  commentRecord     Comment?     @relation(fields: [comment], references: [id], onDelete: SetNull)
+  releaseRecord     Release?     @relation(fields: [release], references: [id], onDelete: SetNull)
+
+  @@index([recipient, createdAt(sort: Desc)])
+  @@index([recipient, read])
+  @@index([repository])
+  @@index([actor])
+  @@map("notifications")
+}
+
+model Collaborator {
+  id         String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  repository String   @db.VarChar(24)
+  user       String   @db.VarChar(24)
+  role       String
+  invitedBy  String   @db.VarChar(24)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  repositoryRecord Repository @relation(fields: [repository], references: [id], onDelete: Cascade)
+  userRecord       User       @relation("CollaboratorUser", fields: [user], references: [id], onDelete: Cascade)
+  inviter          User       @relation("CollaboratorInvitedBy", fields: [invitedBy], references: [id], onDelete: Restrict)
+
+  @@unique([repository, user])
+  @@index([user, repository])
+  @@index([invitedBy])
+  @@map("collaborators")
+}
+
+model BranchProtection {
+  id                  String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  repository          String   @db.VarChar(24)
+  branch              String
+  enabled             Boolean  @default(true)
+  requiredApprovals   Int      @default(1)
+  dismissStaleReviews Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  repositoryRecord Repository @relation(fields: [repository], references: [id], onDelete: Cascade)
+
+  @@unique([repository, branch])
+  @@map("branch_protections")
+}
+
+model Release {
+  id          String    @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  repository  String    @db.VarChar(24)
+  tagName     String
+  title       String
+  description String    @default("")
+  author      String    @db.VarChar(24)
+  status      String    @default("draft")
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  repositoryRecord Repository     @relation(fields: [repository], references: [id], onDelete: Cascade)
+  authorUser       User           @relation("ReleaseAuthor", fields: [author], references: [id], onDelete: Cascade)
+  activities       Activity[]
+  notifications    Notification[]
+
+  @@index([repository, createdAt(sort: Desc)])
+  @@map("releases")
+}
+
+model Tag {
+  id         String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  repository String   @db.VarChar(24)
+  name       String
+  commitId   String
+  creator    String   @db.VarChar(24)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  repositoryRecord Repository @relation(fields: [repository], references: [id], onDelete: Cascade)
+  creatorUser      User       @relation("TagCreator", fields: [creator], references: [id], onDelete: Cascade)
+  activities       Activity[]
+
+  @@unique([repository, name])
+  @@map("tags")
+}
+
+model Organization {
+  id          String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  avatar      String   @default("")
+  visibility  String   @default("public")
+  owner       String   @db.VarChar(24)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  ownerUser    User                     @relation("OrganizationOwner", fields: [owner], references: [id], onDelete: Restrict)
+  repositories Repository[]
+  memberships  OrganizationMembership[]
+  teams        Team[]
+
+  @@index([owner])
+  @@map("organizations")
+}
+
+model OrganizationMembership {
+  id           String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  organization String   @db.VarChar(24)
+  user         String   @db.VarChar(24)
+  role         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organizationRecord Organization @relation(fields: [organization], references: [id], onDelete: Cascade)
+  userRecord         User         @relation(fields: [user], references: [id], onDelete: Cascade)
+
+  @@unique([organization, user])
+  @@index([user, organization])
+  @@map("organization_memberships")
+}
+
+model Team {
+  id           String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  name         String
+  organization String   @db.VarChar(24)
+  description  String   @default("")
+  createdBy    String   @db.VarChar(24)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organizationRecord    Organization         @relation(fields: [organization], references: [id], onDelete: Cascade)
+  creator               User                 @relation("TeamCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  memberships           TeamMembership[]
+  repositoryPermissions TeamRepoPermission[]
+
+  @@unique([organization, name])
+  @@index([createdBy])
+  @@map("teams")
+}
+
+model TeamMembership {
+  id        String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  team      String   @db.VarChar(24)
+  user      String   @db.VarChar(24)
+  role      String   @default("member")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teamRecord Team @relation(fields: [team], references: [id], onDelete: Cascade)
+  userRecord User @relation(fields: [user], references: [id], onDelete: Cascade)
+
+  @@unique([team, user])
+  @@map("team_memberships")
+}
+
+model TeamRepoPermission {
+  id         String   @id @default(dbgenerated("substring(replace(gen_random_uuid()::text, '-'::text, ''::text), 1, 24)")) @db.VarChar(24)
+  repository String   @db.VarChar(24)
+  team       String   @db.VarChar(24)
+  role       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  repositoryRecord Repository @relation(fields: [repository], references: [id], onDelete: Cascade)
+  teamRecord       Team       @relation(fields: [team], references: [id], onDelete: Cascade)
+
+  @@unique([repository, team])
+  @@map("team_repo_permissions")
+}

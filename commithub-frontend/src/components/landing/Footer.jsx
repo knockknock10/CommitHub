@@ -10,7 +10,7 @@ const Footer = () => {
                 <div>
                     <p className="ch-footer-brand"><Logo size={20} /> Branchline</p>
                     <p className="ch-footer-note">
-                        A full-stack code collaboration app built with React, Express and MongoDB.
+                        A full-stack code collaboration app built with React, Express and PostgreSQL.
                     </p>
                 </div>
                 <nav className="ch-footer-nav" aria-label="Footer">

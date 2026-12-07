@@ -4,13 +4,22 @@ services:
     runtime: node
     plan: free
     region: virginia
-    buildCommand: cd backend && npm install --omit=dev
-    startCommand: cd backend && node server.js
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 5001
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: POSTGRES_CUTOVER_ENABLED
+        value: "false"
+      # Keep the legacy source available only for the one-time data import.
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET

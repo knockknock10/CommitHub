@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { isValidObjectId } from "../models/prismaModelAdapter.js";
 import Release from "../models/releaseModel.js";
 import Tag from "../models/tagModel.js";
 import PullRequest from "../models/pullRequestModel.js";
@@ -189,7 +189,7 @@ export const getReleaseById = async (req, res) => {
 
         const { releaseId } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(releaseId)) {
+        if (!isValidObjectId(releaseId)) {
             return res.status(400).json({
                 message: "Invalid release ID"
             });
@@ -312,7 +312,7 @@ export const updateRelease = async (req, res) => {
 
         const { releaseId } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(releaseId)) {
+        if (!isValidObjectId(releaseId)) {
             return res.status(400).json({
                 message: "Invalid release ID"
             });

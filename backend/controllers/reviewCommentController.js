@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import mongoose from "mongoose";
 import ReviewComment from "../models/reviewCommentModel.js";
 import PullRequest from "../models/pullRequestModel.js";
 import Repository from "../models/repoModel.js";
@@ -275,7 +274,7 @@ export const createReviewComment = async (req, res) => {
 
         for (const rid of recipients) {
             await createNotification({
-                recipient: new mongoose.Types.ObjectId(rid),
+                recipient: rid,
                 actor: req.user._id,
                 type: "PR_COMMENTED",
                 repository: repository._id,
@@ -500,7 +499,7 @@ export const replyToReviewComment = async (req, res) => {
 
         for (const rid of replyRecipients) {
             await createNotification({
-                recipient: new mongoose.Types.ObjectId(rid),
+                recipient: rid,
                 actor: req.user._id,
                 type: "PR_COMMENTED",
                 repository: repository._id,

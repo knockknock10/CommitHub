@@ -1,21 +1,27 @@
-import mongoose from "mongoose";
+import prisma from '../../config/prisma.js';
+import { assertDisposableTestDatabase } from '../../config/testDatabaseGuard.js';
 
-/* Connect to the per-file isolated test database. Each test file derives a
-   unique database name from the shared MONGO_URI so suites never collide on
-   the production `commithub` database. */
+const TABLES = [
+    'notifications', 'activities', 'review_comments', 'issue_comments', 'issues',
+    'pull_requests', 'branch_protections', 'tags', 'releases', 'collaborators',
+    'team_repo_permissions', 'team_memberships', 'teams', 'organization_memberships',
+    'repositories', 'organizations', 'users'
+];
 
-export const connectTestDB = async (mongoUri) => {
-    await mongoose.connect(mongoUri);
+export const connectTestDB = async () => {
+    assertDisposableTestDatabase();
+    await prisma.$connect();
+    await dropDatabase();
 };
 
 export const dropDatabase = async () => {
-    if (mongoose.connection && mongoose.connection.db) {
-        await mongoose.connection.db.dropDatabase();
-    }
+    assertDisposableTestDatabase();
+    const tableNames = TABLES.map((name) => '"' + name + '"').join(', ');
+    await prisma.$executeRawUnsafe('TRUNCATE TABLE ' + tableNames + ' CASCADE');
 };
 
 export const disconnectTestDB = async () => {
-    await mongoose.disconnect();
+    await prisma.$disconnect();
 };
 
 export const clearCollections = async (modelList) => {

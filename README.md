@@ -4,7 +4,7 @@
 
 Branchline is a full-stack project I'm building to understand how a code-hosting platform works beyond the interface. It brings together repositories, branches, commits, pull requests, code reviews and merge handling in one application.
 
-The frontend is built with React. The backend uses Node.js, Express and MongoDB, with Socket.IO for live updates.
+The frontend is built with React. The backend uses Node.js, Express and Prisma with PostgreSQL (hosted on Neon for the deployed environment), with Socket.IO for live updates.
 
 This project models Git-like workflows inside the application. It does not implement the Git wire protocol and isn't intended to replace GitHub or GitLab.
 
@@ -29,14 +29,16 @@ React frontend
 Express backend
      |
      +---- Controllers and services
-     +---- Authentication and permission checks
+     +---- JWT authentication and permission checks
      +---- Repository and merge logic
+     +---- Prisma data-access layer
+     |       |
+     |       +---- PostgreSQL (Neon)
      |
-     +---- MongoDB
      +---- Local repository file storage
 ```
 
-The backend keeps request handling, permission checks and repository operations in separate parts of the code. Repository files are stored on the local filesystem at the moment. The AWS S3 SDK is present in the project, but S3 is not the primary repository-content store.
+The backend keeps request handling, permission checks and repository operations in separate parts of the code. PostgreSQL stores application metadata. Repository files, Git objects and working trees remain in the existing filesystem storage layer. The AWS S3 SDK is present in the project, but S3 is not the primary repository-content store.
 
 ## Main tools
 
@@ -44,38 +46,40 @@ The backend keeps request handling, permission checks and repository operations 
 | --- | --- |
 | Frontend | React 19, Vite, React Router, Axios |
 | Backend | Node.js, Express 5 |
-| Database | MongoDB, Mongoose |
+| Database | PostgreSQL, Prisma 7, Neon |
 | Live updates | Socket.IO |
 | Authentication | JWT, bcrypt |
-| Tests | Node.js test runner |
+| Tests | Node.js test runner, PostgreSQL 17 |
 | Development | Docker Compose |
 
 ## Run it locally
 
-You need Node.js 20 or newer, npm and Docker.
+You need Node.js 22.18 or newer, npm and Docker. Prisma 7 uses the native TypeScript type-stripping support in modern Node.js.
 
-Start MongoDB from the repository root:
+Start PostgreSQL from the repository root:
 
 ```bash
 docker compose up -d
 ```
 
-Create `backend/.env`:
+Copy `backend/.env.example` to `backend/.env` and replace the local secret values:
 
 ```env
 PORT=5001
-MONGO_URI=mongodb://admin:password@localhost:27017/commithub?authSource=admin
+DATABASE_URL=postgresql://commithub:password@localhost:5432/commithub?schema=public
+DATABASE_URL_UNPOOLED=postgresql://commithub:password@localhost:5432/commithub?schema=public
 JWT_SECRET=replace-this-with-a-local-secret
 NODE_ENV=development
 CORS_ORIGIN=http://localhost:5173
 REPO_STORAGE_ROOT=/tmp/commithub-repos
 ```
 
-Install and start the backend:
+Install dependencies (Prisma Client is generated automatically), then apply the database migrations:
 
 ```bash
 cd backend
-npm install
+npm ci
+npm run db:migrate:deploy
 npm run dev
 ```
 
@@ -89,24 +93,48 @@ Then start the frontend:
 
 ```bash
 cd commithub-frontend
-npm install
+npm ci
 npm run dev
 ```
 
-The backend runs on port 5001 and Vite serves the frontend at http://localhost:5173/CommitHub/ (the app is built for the `/CommitHub/` base path used on GitHub Pages).
-
-The MongoDB username and password above are the values used by the local Docker Compose setup. They are only for local development; change them before using a different database.
+The backend `npm start` command automatically applies pending Prisma migrations before starting the server. The backend runs on port 5001 and Vite serves the frontend at http://localhost:5173/CommitHub/ (the app is built for the `/CommitHub/` base path used on GitHub Pages).
 
 ## Run the tests
 
+The backend integration suite truncates its configured PostgreSQL database between test files. **Never point tests at a database containing data you need to keep.** Create a separate disposable database first:
+
+```bash
+docker exec commithub-postgres psql -U commithub -d postgres -c 'CREATE DATABASE commithub_test'
+```
+
+Apply migrations to that test database and run the suite:
+
 ```bash
 cd backend
-MONGO_URI=mongodb://admin:password@localhost:27017/commithub?authSource=admin npm test
+DATABASE_URL='postgresql://commithub:password@localhost:5432/commithub_test?schema=public' \
+DATABASE_URL_UNPOOLED='postgresql://commithub:password@localhost:5432/commithub_test?schema=public' \
+ npm run db:migrate:deploy
+
+DATABASE_URL='postgresql://commithub:password@localhost:5432/commithub_test?schema=public' \
+DATABASE_URL_UNPOOLED='postgresql://commithub:password@localhost:5432/commithub_test?schema=public' \
+NODE_ENV=test npm test
+```
+
+The Prisma adapter verification also writes temporary rows and is intended only for a disposable PostgreSQL database:
+
+```bash
+DATABASE_URL='postgresql://commithub:password@localhost:5432/commithub_test?schema=public' \
+DATABASE_URL_UNPOOLED='postgresql://commithub:password@localhost:5432/commithub_test?schema=public' \
+NODE_ENV=test npm run db:verify-adapter
 ```
 
 Frontend checks (also run in CI): `cd commithub-frontend && npm run lint && npm run build`.
 
-The backend tests use Node's built-in test runner and cover the API and repository workflows. Run them against a test database, not a database containing data you need to keep.
+## MongoDB data import
+
+The application runtime no longer uses MongoDB or Mongoose. The one-time importer still needs read access to the legacy MongoDB source so existing records can be copied. Use `MONGO_SOURCE_URI` only for the importer, keep it in a local ignored environment file or a secret manager, and never commit it.
+
+Production has an explicit safety gate: the backend refuses to start against PostgreSQL until `POSTGRES_CUTOVER_ENABLED=true`. Keep it false until the MongoDB backup, import and row/reference reconciliation are complete. Before importing, pause writes for the final copy. Review the runbook in [`backend/POSTGRESQL_MIGRATION.md`](backend/POSTGRESQL_MIGRATION.md). The importer starts in read-only dry-run mode; `--apply` is required before it writes to PostgreSQL.
 
 ## Current limitations
 
@@ -115,8 +143,8 @@ There are still parts of this project I want to improve:
 - Rate limiting is kept in memory, so it isn't suitable for multiple backend instances.
 - Socket.IO is running as a single instance; it isn't set up for horizontal scaling.
 - Repository content is stored on local disk.
-- Search uses MongoDB queries rather than a dedicated search service.
+- Search uses PostgreSQL queries rather than a dedicated search service.
 - The repository and commit model is Git-like, but it is not a Git server and does not support the Git wire protocol.
-- There is no production infrastructure setup yet.
+- Neon Free compute can scale to zero when idle; the app must tolerate cold starts and monthly usage limits.
 
 I'm continuing to work on the project, so the code and feature set may change.

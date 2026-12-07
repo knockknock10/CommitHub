@@ -1,23 +1,21 @@
 services:
-
-  mongodb:
-
-    image: mongo:7
-
-    container_name: commithub-mongodb
-
+  postgres:
+    image: postgres:17
+    container_name: commithub-postgres
     restart: unless-stopped
-
     ports:
-      - "27017:27017"
-
+      - "5432:5432"
     environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: password
-
+      POSTGRES_DB: commithub
+      POSTGRES_USER: commithub
+      POSTGRES_PASSWORD: password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commithub -d commithub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
-      - mongodb_data:/data/db
+      - postgres_data:/var/lib/postgresql/data
 
 volumes:
-
-  mongodb_data:
+  postgres_data:

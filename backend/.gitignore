@@ -27,3 +27,5 @@ Thumbs.db
 
 # npm cache
 .npm
+# Keep the safe setup template; real environment files remain ignored.
+!.env.example
