@@ -107,7 +107,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 
 ### Phase 4 — verification (local PostgreSQL suite passed; CI run pending)
 
-- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 611 backend integration tests across the 22 test files; the latest GitHub Actions run must also pass before merge/cutover.
+- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 612 backend integration tests across the 22 test files; the latest GitHub Actions run must also pass before merge/cutover.
 - Add parity tests for auth, repositories, issues, pull requests, reviews, comments, collaborators, organizations, teams, permissions, notifications, activity, tags, and releases.
 - Verify all foreign keys, unique constraints, case-insensitive email behavior, and transaction rollback.
 - Compare per-table row counts and sampled records before cutover.
