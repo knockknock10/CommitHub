@@ -25,6 +25,7 @@ const repoSpecs = [
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  console.log("Starting idempotent demo seed against Neon...");
   const result = await prisma.$transaction(async (tx) => {
     const users = {};
     for (const spec of userSpecs) {
@@ -279,7 +280,7 @@ async function main() {
       activities: await tx.activity.count(),
       notifications: await tx.notification.count()
     };
-  }, { timeout: 30000 });
+  }, { maxWait: 60000, timeout: 120000 });
 
   console.log("DEMO_SEED_RESULT=" + JSON.stringify(result));
   console.log("DEMO_LOGIN_EMAIL=sanjeev@example.com");
