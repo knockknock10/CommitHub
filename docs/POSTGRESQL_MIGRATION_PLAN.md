@@ -118,7 +118,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Briefly freeze application writes, run the final incremental/full idempotent import, and validate counts.
 - Set Render's `DATABASE_URL` to Neon's pooled URL and the Prisma direct/migration URL as required.
 - Deploy, then verify readiness, signup/login, repository CRUD, PR/review flows, permissions, notifications, realtime events, and Git operations.
-- Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted.
+- Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted. Define the rollback procedure before cutover: either a reverse sync of PostgreSQL writes back to MongoDB, or an explicit write-freeze window with the accepted data-loss scope documented.
 
 ### Phase 6 — cleanup
 
