@@ -269,14 +269,7 @@ before(async () => {
 });
 
 beforeEach(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        PullRequest.deleteMany({}),
-        ReviewComment.deleteMany({}),
-        Activity.deleteMany({}),
-        Notification.deleteMany({})
-    ]);
+    await dropDatabase();
 
     await fs.promises.rm(storageRoot, {
         recursive: true,
@@ -301,14 +294,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        PullRequest.deleteMany({}),
-        ReviewComment.deleteMany({}),
-        Activity.deleteMany({}),
-        Notification.deleteMany({})
-    ]);
+    await dropDatabase();
 
     await fs.promises.rm(storageRoot, {
         recursive: true,

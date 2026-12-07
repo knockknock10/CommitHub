@@ -6,11 +6,12 @@ import User from '../models/userModel.js';
 import Repository from '../models/repoModel.js';
 import PullRequest from '../models/pullRequestModel.js';
 import Issue from '../models/issueModel.js';
+import Comment from '../models/commentModel.js';
 import Activity from '../models/activityModel.js';
 import BranchProtection from '../models/branchProtectionModel.js';
 
 const id = () => crypto.randomBytes(12).toString('hex');
-const ids = { user: id(), repository: id(), pullRequest: id(), issue: id(), activity: id() };
+const ids = { user: id(), repository: id(), pullRequest: id(), issue: id(), activity: id(), comment: id() };
 const prefix = `adapter_${ids.user}`;
 
 async function main() {
@@ -71,6 +72,22 @@ async function main() {
         assert.equal(firstStar.modifiedCount, 1, 'raw collection update must report the first change');
         assert.equal(duplicateStar.modifiedCount, 0, 'raw collection update must not bump timestamps for no-op addToSet');
 
+        const concurrentRepositoryId = id();
+        const concurrentStarResults = await Promise.all(Array.from({ length: 5 }, () =>
+            User.collection.updateOne({ _id: ids.user }, { $addToSet: { starRepo: concurrentRepositoryId } })
+        ));
+        assert.equal(concurrentStarResults.reduce((sum, result) => sum + result.modifiedCount, 0), 1,
+            'concurrent addToSet must make exactly one change');
+
+        const eachRepositoryIds = [id(), id()];
+        await User.updateOne({ _id: ids.user }, { $addToSet: { repositories: { $each: eachRepositoryIds } } });
+        const afterEach = await User.findById(ids.user).lean();
+        assert.ok(eachRepositoryIds.every((value) => afterEach.repositories.includes(value)),
+            '$each must append every distinct item to PostgreSQL array columns');
+        await User.collection.updateOne({ _id: ids.user }, { $pull: { starRepo: concurrentRepositoryId } });
+        const afterPull = await User.findById(ids.user).lean();
+        assert.equal(afterPull.starRepo.includes(concurrentRepositoryId), false, 'atomic pull must remove an array item');
+
         const selectedUser = await User.findByIdAndUpdate(
             ids.user,
             { bio: 'updated through findByIdAndUpdate' },
@@ -102,6 +119,9 @@ async function main() {
             .populate('comments.author', 'userName email');
         assert.equal(populatedPullRequest.reviews[0].reviewer.userName, prefix);
         assert.equal(populatedPullRequest.comments[0].author.userName, prefix);
+        const projectedReviews = await PullRequest.findById(ids.pullRequest).select('reviews.state');
+        assert.equal(projectedReviews.reviews[0].state, 'approved', 'nested JSONB field projections must retain embedded values');
+        assert.equal(projectedReviews.reviews[0].reviewer, undefined, 'nested projections must exclude unselected embedded fields');
 
         await Issue.create({
             _id: ids.issue,
@@ -116,6 +136,16 @@ async function main() {
             { $group: { _id: '$repository', count: { $sum: 1 } } }
         ]);
         assert.equal(grouped[0]?.count, 1, 'the supported match/group/sum pipeline must return the grouped count');
+
+        const comment = await Comment.create({
+            _id: ids.comment,
+            content: 'temporary comment',
+            author: ids.user,
+            issue: ids.issue
+        });
+        const deletion = await comment.deleteOne();
+        assert.equal(deletion.deletedCount, 1, 'document.deleteOne must remove the row and report its count');
+        assert.equal(await Comment.countDocuments({ _id: ids.comment }), 0);
 
         await Activity.create({
             _id: ids.activity,
@@ -142,11 +172,12 @@ async function main() {
 
         assert.equal(await Repository.countDocuments({ owner: ids.user }), 1);
         assert.equal(await User.exists({ _id: ids.user }) !== null, true);
-        console.log('Prisma model adapter verification passed: CRUD, document save, filters, collation, regex, projections, raw updates, aggregation, upsert, embedded populate, and nested relation populate.');
+        console.log('Prisma model adapter verification passed: CRUD, document mutation/deletion, filters, collation, regex, JSON projections, atomic counters/arrays, $each, aggregation, upsert, and nested populate.');
     } finally {
         await prisma.notification.deleteMany({ where: { repository: ids.repository } });
         await prisma.activity.deleteMany({ where: { id: ids.activity } });
         await prisma.branchProtection.deleteMany({ where: { repository: ids.repository } });
+        await prisma.comment.deleteMany({ where: { id: ids.comment } });
         await prisma.issue.deleteMany({ where: { id: ids.issue } });
         await prisma.pullRequest.deleteMany({ where: { id: ids.pullRequest } });
         await prisma.repository.deleteMany({ where: { id: ids.repository } });

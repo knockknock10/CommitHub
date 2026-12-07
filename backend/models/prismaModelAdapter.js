@@ -164,6 +164,12 @@ class PrismaDocument {
         Object.defineProperty(this, 'id', { get: () => this._id, enumerable: false });
     }
 
+    set(pathOrValues, value) {
+        if (isPlainObject(pathOrValues)) Object.assign(this, pathOrValues);
+        else if (typeof pathOrValues === 'string') this[pathOrValues] = value;
+        return this;
+    }
+
     toObject() {
         return Object.fromEntries(Object.entries(this).map(([key, value]) => [key, value]));
     }
@@ -181,6 +187,10 @@ class PrismaDocument {
 
     async updateOne(update) {
         return this.__adapter.updateOne({ _id: this._id }, update);
+    }
+
+    async deleteOne() {
+        return this.__adapter.deleteOne({ _id: this._id });
     }
 
     async populate(path, select) {
@@ -381,7 +391,7 @@ export function createModelAdapter(modelName, fields) {
                 where,
                 skip: query.offset || 0,
                 take: query.take,
-                orderBy: query.order ? Object.fromEntries(Object.entries(query.order).map(([k, v]) => [mapKey(k), v < 0 ? 'desc' : 'asc'])) : undefined
+                orderBy: query.order ? Object.entries(query.order).map(([k, v]) => ({ [mapKey(k)]: v < 0 ? 'desc' : 'asc' })) : undefined
             });
             return rows.map(plainRecord);
         },
@@ -490,10 +500,62 @@ export function createModelAdapter(modelName, fields) {
             data.updatedAt = touchTimestamp ? new Date() : current.updatedAt;
             return plainRecord(await delegate().update({ where: { id: current._id }, data }));
         },
-        async updateOne(filter, update, { touchTimestamp = true } = {}) {
+        async updateAtomicList(filter, operator, field, values, { touchTimestamp = true } = {}) {
             const rows = await this.findRaw(filter, { take: 1 });
             if (!rows.length) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+
+            const rowId = rows[0]._id;
+            const sourceItems = isPlainObject(values) && Array.isArray(values.$each) ? values.$each : (Array.isArray(values) ? values : [values]);
+            const items = sourceItems.map(normalize);
+            let modified = false;
+            for (const item of items) {
+                let count = 0;
+                // Column names are selected only from this explicit allow-list;
+                // all values remain SQL parameters. These conditional array
+                // updates make $addToSet/$pull safe under concurrent requests.
+                if (modelName === 'User' && field === 'starRepo') {
+                    if (operator === '$addToSet') {
+                        count = await prisma.$executeRaw`UPDATE "users" SET "starRepo" = array_append(COALESCE("starRepo", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND NOT (${item} = ANY(COALESCE("starRepo", ARRAY[]::text[])))`;
+                    } else {
+                        count = await prisma.$executeRaw`UPDATE "users" SET "starRepo" = array_remove(COALESCE("starRepo", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND (${item} = ANY(COALESCE("starRepo", ARRAY[]::text[])))`;
+                    }
+                } else if (modelName === 'User' && field === 'repositories') {
+                    if (operator === '$addToSet') {
+                        count = await prisma.$executeRaw`UPDATE "users" SET "repositories" = array_append(COALESCE("repositories", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND NOT (${item} = ANY(COALESCE("repositories", ARRAY[]::text[])))`;
+                    } else {
+                        count = await prisma.$executeRaw`UPDATE "users" SET "repositories" = array_remove(COALESCE("repositories", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND (${item} = ANY(COALESCE("repositories", ARRAY[]::text[])))`;
+                    }
+                } else if (modelName === 'User' && field === 'followedUsers') {
+                    if (operator === '$addToSet') {
+                        count = await prisma.$executeRaw`UPDATE "users" SET "followedUsers" = array_append(COALESCE("followedUsers", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND NOT (${item} = ANY(COALESCE("followedUsers", ARRAY[]::text[])))`;
+                    } else {
+                        count = await prisma.$executeRaw`UPDATE "users" SET "followedUsers" = array_remove(COALESCE("followedUsers", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND (${item} = ANY(COALESCE("followedUsers", ARRAY[]::text[])))`;
+                    }
+                } else if (modelName === 'Repository' && field === 'branches') {
+                    if (operator === '$addToSet') {
+                        count = await prisma.$executeRaw`UPDATE "repositories" SET "branches" = array_append(COALESCE("branches", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND NOT (${item} = ANY(COALESCE("branches", ARRAY[]::text[])))`;
+                    } else {
+                        count = await prisma.$executeRaw`UPDATE "repositories" SET "branches" = array_remove(COALESCE("branches", ARRAY[]::text[]), ${item}), "updatedAt" = CASE WHEN ${touchTimestamp} THEN NOW() ELSE "updatedAt" END WHERE "id" = ${rowId} AND (${item} = ANY(COALESCE("branches", ARRAY[]::text[])))`;
+                    }
+                } else {
+                    return null;
+                }
+                modified ||= count > 0;
+            }
+            return { acknowledged: true, matchedCount: 1, modifiedCount: modified ? 1 : 0 };
+        },
+        async updateOne(filter, update, { touchTimestamp = true } = {}) {
             const changes = updatePayload(update, modelName);
+            const arrayOps = Object.entries(changes.addToSet).map(([field, value]) => ['$addToSet', field, value])
+                .concat(Object.entries(changes.pull).map(([field, value]) => ['$pull', field, value]));
+            if (arrayOps.length === 1 && Object.keys(changes.set).length === 0 && Object.keys(changes.inc).length === 0 &&
+                Object.keys(changes.push).length === 0 && changes.unset.length === 0) {
+                const [operator, field, values] = arrayOps[0];
+                const atomicResult = await this.updateAtomicList(filter, operator, field, values, { touchTimestamp });
+                if (atomicResult) return atomicResult;
+            }
+            const rows = await this.findRaw(filter, { take: 1 });
+            if (!rows.length) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
             const incrementFields = Object.entries(changes.inc);
             const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                 Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
@@ -620,7 +682,29 @@ export function createModelAdapter(modelName, fields) {
             const selected = projectionFields(projection, fields);
             if (!selected) return record;
             const result = { _id: record._id };
-            for (const field of selected) if (field !== '_id' && Object.hasOwn(record, field)) result[field] = record[field];
+            for (const field of selected) {
+                if (field === '_id' || field.includes('.')) continue;
+                if (Object.hasOwn(record, field)) result[field] = record[field];
+            }
+
+            // Mongoose supports projections such as `reviews.state`. The SQL
+            // columns are JSONB, so trim each embedded record after fetching.
+            const nestedIncludes = projection.split(/\s+/).filter((field) =>
+                field && !field.startsWith('-') && field.includes('.')
+            );
+            for (const path of nestedIncludes) {
+                const [topLevel, ...nestedPath] = path.split('.');
+                if (!Object.hasOwn(record, topLevel)) continue;
+                const projectNested = (value, remaining) => {
+                    if (Array.isArray(value)) return value.map((item) => projectNested(item, remaining));
+                    if (!isPlainObject(value) || remaining.length === 0) return value;
+                    const [next, ...rest] = remaining;
+                    if (!Object.hasOwn(value, next)) return {};
+                    if (rest.length) return { _id: value._id, [next]: projectNested(value[next], rest) };
+                    return { _id: value._id, [next]: value[next] };
+                };
+                result[topLevel] = projectNested(record[topLevel], nestedPath);
+            }
             return result;
         },
         async runAggregate(pipeline) {

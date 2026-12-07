@@ -84,12 +84,7 @@ before(async () => {
 });
 
 beforeEach(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        Issue.deleteMany({}),
-        Comment.deleteMany({})
-    ]);
+    await dropDatabase();
 
     owner = await User.create({
         userName: "owneruser",
@@ -106,12 +101,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        Issue.deleteMany({}),
-        Comment.deleteMany({})
-    ]);
+    await dropDatabase();
 
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

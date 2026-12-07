@@ -57,21 +57,13 @@ before(async () => {
 });
 
 beforeEach(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        Activity.deleteMany({})
-    ]);
+    await dropDatabase();
     await fs.promises.rm(storageRoot, { recursive: true, force: true });
     await fs.promises.mkdir(storageRoot, { recursive: true });
 });
 
 after(async () => {
-    await Promise.all([
-        User.deleteMany({}),
-        Repository.deleteMany({}),
-        Activity.deleteMany({})
-    ]);
+    await dropDatabase();
     await fs.promises.rm(storageRoot, { recursive: true, force: true });
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
