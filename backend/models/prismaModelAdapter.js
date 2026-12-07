@@ -23,6 +23,26 @@ function normalize(value) {
     return value;
 }
 
+function normalizeJson(value) {
+    if (value === undefined) return undefined;
+    if (value === null || value instanceof Date) return value;
+    if (typeof value.toHexString === 'function') return value.toHexString();
+    if (Array.isArray(value)) return value.map(normalizeJson);
+    if (isPlainObject(value)) {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeJson(item)]));
+    }
+    return value;
+}
+
+const JSON_FIELDS = {
+    PullRequest: new Set(['reviews', 'comments']),
+    Activity: new Set(['metadata'])
+};
+
+function normalizeModelField(modelName, field, value) {
+    return JSON_FIELDS[modelName]?.has(field) ? normalizeJson(value) : normalize(value);
+}
+
 function mapKey(key) {
     if (key === '_id') return 'id';
     if (key.endsWith('._id')) return `${key.slice(0, -4)}.id`;
@@ -222,31 +242,36 @@ function applyCollation(where, collation) {
     return visit(where);
 }
 
-function updatePayload(update) {
+function normalizeUpdateFields(modelName, fields) {
+    return Object.fromEntries(Object.entries(fields || {})
+        .map(([field, value]) => [field, normalizeModelField(modelName, field, value)]));
+}
+
+function updatePayload(update, modelName) {
     if (!isPlainObject(update)) throw new TypeError('Updates must be an object');
     const hasOperators = Object.keys(update).some((key) => key.startsWith('$'));
-    if (!hasOperators) return { set: normalize(update), inc: {}, addToSet: {}, push: {}, pull: {}, unset: [] };
+    if (!hasOperators) return { set: normalizeUpdateFields(modelName, update), inc: {}, addToSet: {}, push: {}, pull: {}, unset: [] };
     const result = { set: {}, inc: {}, addToSet: {}, push: {}, pull: {}, unset: [] };
     for (const [operator, fields] of Object.entries(update)) {
-        if (operator === '$set') Object.assign(result.set, normalize(fields));
-        else if (operator === '$inc') Object.assign(result.inc, normalize(fields));
-        else if (operator === '$addToSet') Object.assign(result.addToSet, normalize(fields));
-        else if (operator === '$push') Object.assign(result.push, normalize(fields));
-        else if (operator === '$pull') Object.assign(result.pull, normalize(fields));
+        if (operator === '$set') Object.assign(result.set, normalizeUpdateFields(modelName, fields));
+        else if (operator === '$inc') Object.assign(result.inc, normalizeUpdateFields(modelName, fields));
+        else if (operator === '$addToSet') Object.assign(result.addToSet, normalizeUpdateFields(modelName, fields));
+        else if (operator === '$push') Object.assign(result.push, normalizeUpdateFields(modelName, fields));
+        else if (operator === '$pull') Object.assign(result.pull, normalizeUpdateFields(modelName, fields));
         else if (operator === '$unset') result.unset.push(...Object.keys(fields));
     }
     return result;
 }
 
-function sameValue(a, b) {
-    return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+function sameValue(a, b, normalizeValue = normalize) {
+    return JSON.stringify(normalizeValue(a)) === JSON.stringify(normalizeValue(b));
 }
 
-function matchesPull(item, criteria) {
+function matchesPull(item, criteria, normalizeValue = normalize) {
     if (isPlainObject(criteria)) {
-        return Object.entries(criteria).every(([key, value]) => sameValue(item?.[key], value));
+        return Object.entries(criteria).every(([key, value]) => sameValue(item?.[key], value, normalizeValue));
     }
-    return sameValue(item, criteria);
+    return sameValue(item, criteria, normalizeValue);
 }
 
 const MODEL_CONFIG = {};
@@ -329,7 +354,7 @@ export function createModelAdapter(modelName, fields) {
         async saveDocument(document) {
             const data = {};
             for (const field of fields) {
-                if (Object.hasOwn(document, field)) data[field] = normalize(document[field]);
+                if (Object.hasOwn(document, field)) data[field] = normalizeModelField(modelName, field, document[field]);
             }
             const updated = await delegate().update({ where: { id: idOf(document._id) }, data: { ...data, updatedAt: new Date() } });
             return plainRecord(updated);
@@ -339,7 +364,7 @@ export function createModelAdapter(modelName, fields) {
             const data = {};
             if (source._id !== undefined || source.id !== undefined) data.id = idOf(source._id ?? source.id);
             for (const field of fields) {
-                if (source[field] !== undefined) data[field] = normalize(source[field]);
+                if (source[field] !== undefined) data[field] = normalizeModelField(modelName, field, source[field]);
             }
             if (source.createdAt !== undefined) data.createdAt = source.createdAt;
             if (source.updatedAt !== undefined) data.updatedAt = source.updatedAt;
@@ -421,9 +446,12 @@ export function createModelAdapter(modelName, fields) {
             return select;
         },
         async applyUpdate(current, update, { touchTimestamp = true } = {}) {
-            const changes = updatePayload(update);
+            const changes = updatePayload(update, modelName);
             const data = {};
-            for (const [key, value] of Object.entries(changes.set)) data[mapKey(key)] = normalize(value);
+            for (const [key, value] of Object.entries(changes.set)) {
+                const field = mapKey(key);
+                data[field] = normalizeModelField(modelName, field, value);
+            }
             for (const [key, amount] of Object.entries(changes.inc)) {
                 const field = mapKey(key);
                 data[field] = Number(current[field] || 0) + Number(amount);
@@ -433,16 +461,26 @@ export function createModelAdapter(modelName, fields) {
                 const additions = isPlainObject(value) && Array.isArray(value.$each) ? value.$each : [value];
                 const existing = Array.isArray(current[field]) ? current[field] : [];
                 data[field] = [...existing];
-                for (const item of additions) if (!data[field].some((entry) => sameValue(entry, item))) data[field].push(normalize(item));
+                const normalizeValue = (item) => normalizeModelField(modelName, field, item);
+                for (const item of additions) {
+                    if (!data[field].some((entry) => sameValue(entry, item, normalizeValue))) {
+                        data[field].push(normalizeValue(item));
+                    }
+                }
             }
             for (const [key, value] of Object.entries(changes.push)) {
                 const field = mapKey(key);
                 const additions = isPlainObject(value) && Array.isArray(value.$each) ? value.$each : [value];
-                data[field] = [...(Array.isArray(current[field]) ? current[field] : []), ...normalize(additions)];
+                data[field] = [
+                    ...(Array.isArray(current[field]) ? current[field] : []),
+                    ...normalizeModelField(modelName, field, additions)
+                ];
             }
             for (const [key, criteria] of Object.entries(changes.pull)) {
                 const field = mapKey(key);
-                data[field] = (Array.isArray(current[field]) ? current[field] : []).filter((item) => !matchesPull(item, criteria));
+                const normalizeValue = (value) => normalizeModelField(modelName, field, value);
+                data[field] = (Array.isArray(current[field]) ? current[field] : [])
+                    .filter((item) => !matchesPull(item, criteria, normalizeValue));
             }
             for (const key of changes.unset) {
                 const field = mapKey(key);
@@ -455,7 +493,7 @@ export function createModelAdapter(modelName, fields) {
         async updateOne(filter, update, { touchTimestamp = true } = {}) {
             const rows = await this.findRaw(filter, { take: 1 });
             if (!rows.length) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
-            const changes = updatePayload(update);
+            const changes = updatePayload(update, modelName);
             const incrementFields = Object.entries(changes.inc);
             const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                 Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
@@ -494,7 +532,7 @@ export function createModelAdapter(modelName, fields) {
                 }
                 case 'updateOne': return this.updateOne(filter, update);
                 case 'updateMany': {
-                    const changes = updatePayload(update);
+                    const changes = updatePayload(update, modelName);
                     const incrementFields = Object.entries(changes.inc);
                     const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                         Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
@@ -520,7 +558,7 @@ export function createModelAdapter(modelName, fields) {
                     const current = (await this.findRaw(targetFilter, { take: 1 }))[0];
                     if (!current) {
                         if (!options?.upsert) return null;
-                        const changes = updatePayload(update);
+                        const changes = updatePayload(update, modelName);
                         const createData = { ...targetFilter, ...changes.set };
                         for (const [field, amount] of Object.entries(changes.inc)) createData[field] = Number(amount);
                         for (const [field, values] of Object.entries(changes.addToSet)) createData[field] = Array.isArray(values) ? values : [values];
@@ -531,7 +569,7 @@ export function createModelAdapter(modelName, fields) {
                         return query.asLean ? projected : new PrismaDocument(this, projected);
                     }
                     const before = this.hydrate(current);
-                    const changes = updatePayload(update);
+                    const changes = updatePayload(update, modelName);
                     const incrementFields = Object.entries(changes.inc);
                     const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                         Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
