@@ -86,7 +86,7 @@ async function main() {
       { key: "health", repo: "commithub", author: "priyasharma", assignee: "sanjeevkumar", title: "Add database readiness indicator", description: "Expose database connectivity in the health panel.", status: "open", label: "enhancement" },
       { key: "cors", repo: "commithub", author: "alexmorgan", assignee: "sanjeevkumar", title: "Document production CORS configuration", description: "Document allowed frontend origins and local development setup.", status: "open", label: "documentation" },
       { key: "pagination", repo: "task", author: "alexmorgan", assignee: "emmawilson", title: "Add cursor pagination", description: "Avoid loading every task for large projects.", status: "open", label: "enhancement" },
-      { key: "metrics", repo: "ml", author: "priyasharma", assignee: "danielchen", title: "Track model evaluation metrics", description: "Persist precision, recall and F1 scores for experiments.", status: "open", label: "feature" },
+      { key: "metrics", repo: "ml", author: "priyasharma", assignee: "danielchen", title: "Track model evaluation metrics", description: "Persist precision, recall and F1 scores for experiments.", status: "open", label: "enhancement" },
       { key: "reconnect", repo: "chat", author: "danielchen", assignee: "emmawilson", title: "Handle reconnect backoff", description: "Use bounded exponential backoff for dropped connections.", status: "closed", label: "bug" },
       { key: "checkout", repo: "commerce", author: "emmawilson", assignee: "alexmorgan", title: "Validate checkout totals", description: "Recalculate totals server-side before creating an order.", status: "open", label: "bug" }
     ];
@@ -194,8 +194,8 @@ async function main() {
       teams[spec.key] = existing || await tx.team.create({ data: { organization: org.id, name: spec.name, description: spec.description, createdBy: users.sanjeevkumar.id } });
     }
     const teamMemberships = [
-      ["core", "sanjeevkumar", "owner"], ["core", "danielchen", "member"],
-      ["web", "sanjeevkumar", "owner"], ["web", "priyasharma", "member"], ["web", "emmawilson", "member"]
+      ["core", "sanjeevkumar", "maintainer"], ["core", "danielchen", "member"],
+      ["web", "sanjeevkumar", "maintainer"], ["web", "priyasharma", "member"], ["web", "emmawilson", "member"]
     ];
     for (const [teamKey, userKey, role] of teamMemberships) {
       await tx.teamMembership.upsert({
