@@ -49,8 +49,8 @@ There are also Mongoose-specific references in shared access utilities, controll
 | User | `users` |
 | Repository | `repositories` |
 | PullRequest | `pull_requests` |
-| PullRequest embedded reviews | `pull_request_reviews` |
-| PullRequest embedded comments | `pull_request_comments` |
+| PullRequest embedded reviews | JSONB `pull_requests.reviews` (preserves embedded IDs and timestamps) |
+| PullRequest embedded comments | JSONB `pull_requests.comments` (preserves embedded IDs and timestamps) |
 | Issue | `issues` |
 | Comment | `issue_comments` |
 | ReviewComment | `review_comments` (self-referencing parent for threads) |
@@ -66,7 +66,7 @@ There are also Mongoose-specific references in shared access utilities, controll
 | TeamMembership | `team_memberships` |
 | TeamRepoPermission | `team_repo_permissions` |
 | User repositories / followedUsers / starRepo arrays | explicit relation tables such as `user_repositories`, `user_follows`, and `repository_stars` |
-| Repository branches array | keep Git refs authoritative for branch contents, but migrate the persisted branch names or explicitly rewrite branch-protection and fork consumers to query Git refs |
+| Repository branches array | keep Git refs authoritative in repository storage; only persist branch metadata if a concrete query/use case requires it |
 
 Preserve current Mongo ObjectId values as 24-character strings for primary and foreign keys during the first migration. This avoids changing IDs embedded in existing JWTs, API payloads, repository paths, and frontend routes. Add real foreign keys, uniqueness constraints, check constraints, and indexes to match the current Mongoose schema behavior.
 
@@ -99,7 +99,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 
 - Build an explicit, idempotent migration command that reads MongoDB using a one-time `MONGO_SOURCE_URI` and writes to PostgreSQL using `DATABASE_URL`.
 - Copy parent records before dependent records and preserve original ObjectId strings and timestamps.
-- Flatten embedded pull-request reviews/comments into their own tables while retaining their original IDs and timestamps.
+- Preserve embedded pull-request reviews/comments as JSONB while retaining their embedded IDs and timestamps, avoiding a response-shape change during the first cutover.
 - Convert user arrays into relation rows.
 - Batch writes and use upserts so interrupted transfers can be safely resumed.
 - Produce a migration report with source/target counts, orphan checks, duplicate/constraint failures, and per-table status. Never log passwords, tokens, or full connection strings.
@@ -118,7 +118,7 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Briefly freeze application writes, run the final incremental/full idempotent import, and validate counts.
 - Set Render's `DATABASE_URL` to Neon's pooled URL and the Prisma direct/migration URL as required.
 - Deploy, then verify readiness, signup/login, repository CRUD, PR/review flows, permissions, notifications, realtime events, and Git operations.
-- Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted. Define the rollback procedure before cutover: either a reverse sync of PostgreSQL writes back to MongoDB, or an explicit write-freeze window with the accepted data-loss scope documented.
+- Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted.
 
 ### Phase 6 — cleanup
 
