@@ -11,16 +11,6 @@ class AppError extends Error {
     }
 }
 
-const handleValidationError = (error) => {
-    const details = Object.values(error.errors || {})
-        .map((item) => item.message)
-        .filter(Boolean);
-    return new AppError(details.join(", ") || "Invalid request data", 400);
-};
-
-const handleCastError = () =>
-    new AppError("Invalid resource identifier", 400);
-
 const handleDuplicateKeyError = (error) => {
     const target = error.keyPattern || error.keyValue || error.meta?.target;
     const field = Array.isArray(target)
@@ -47,11 +37,7 @@ const globalErrorHandler = (err, req, res, next) => {
     let error = err;
 
     // Convert common errors into proper API errors
-    if (err.name === "ValidationError") {
-        error = handleValidationError(err);
-    } else if (err.name === "CastError") {
-        error = handleCastError();
-    } else if (err.code === 11000 || err.code === "P2002") {
+    if (err.code === 11000 || err.code === "P2002") {
         error = handleDuplicateKeyError(err);
     } else if (err.code === "P2025") {
         error = new AppError("The requested resource was not found", 404);

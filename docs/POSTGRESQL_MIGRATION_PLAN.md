@@ -66,7 +66,7 @@ There are also Mongoose-specific references in shared access utilities, controll
 | TeamMembership | `team_memberships` |
 | TeamRepoPermission | `team_repo_permissions` |
 | User repositories / followedUsers / starRepo arrays | `TEXT[]` columns retained initially to preserve the current model/API shape |
-| Repository branches array | `TEXT[]` compatibility metadata; actual Git refs remain authoritative in repository storage |
+| Repository branches array | migrate persisted branch-name metadata as `TEXT[]`; actual Git refs remain authoritative for branch contents in repository storage |
 
 Preserve current Mongo ObjectId values as 24-character strings for primary and foreign keys during the first migration. This avoids changing IDs embedded in existing JWTs, API payloads, repository paths, and frontend routes. Add real foreign keys, uniqueness constraints, check constraints, and indexes to match the current Mongoose schema behavior.
 
@@ -85,15 +85,15 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Add checked-in SQL migrations and a database client module.
 - Add environment validation for `DATABASE_URL` and the migration/direct URL.
 - PostgreSQL health/readiness and Prisma connection lifecycle replace Mongoose in the application runtime.
-- Four checked-in SQL migrations are deployed to the linked Neon branch.
+- Six checked-in SQL migrations define the target schema. The original four were deployed to the linked Neon production branch; the two forward-only integrity/index migrations are applied to the disposable validation branch and remain pending on production until the controlled data-import runbook applies them.
 - CI uses a disposable PostgreSQL 17 service and applies migrations before tests.
 
 ### Phase 2 — data-access migration (implemented; local PostgreSQL suite passed)
 
 - Replace all 17 Mongoose model registrations with Prisma-backed adapters, migrate ObjectId validation to string-ID validation, and remove the Mongoose dependency from the backend. Controllers/services/realtime continue using the familiar model facade while the adapter translates it to Prisma.
-- Use PostgreSQL atomic increments for counters and conditional array operations for starring/following/branch metadata. Multi-row business workflows still require an explicit transaction review when changing their write sequence; do not assume every controller side effect is one transaction.
-- Preserve API response shape, including string `_id` values, populated user/repository fields, pagination, sorting, and error semantics.
-- Preserve case-insensitive email lookup and uniqueness behavior.
+- Use PostgreSQL atomic increments for counters and conditional array operations for starring/following/branch metadata. Embedded pull-request review/comment saves lock the parent row with `SELECT ... FOR UPDATE`, merge against the latest JSONB value, and commit in one transaction so concurrent writers do not overwrite one another. Repository deletion updates denormalized user arrays and deletes the relational graph in one transaction. Other multi-row business workflows still require an explicit transaction review when changing their write sequence.
+- Preserve API response shape, including string `_id` values, populated user/repository fields, pagination, sorting, dotted-path document writes, and nested JSON projection semantics.
+- Preserve case-insensitive email lookup. Keep legacy case-sensitive unique-email semantics; do not add a stricter case-insensitive unique constraint that rejects existing MongoDB records.
 - Keep Git filesystem/object operations outside the relational transaction boundary.
 
 ### Phase 3 — repeatable data transfer (script implemented; execution pending source access)
@@ -101,30 +101,30 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 - Build an explicit, idempotent migration command that reads MongoDB using a one-time `MONGO_SOURCE_URI` and writes to PostgreSQL using `DATABASE_URL`.
 - Copy parent records before dependent records and preserve original ObjectId strings and timestamps.
 - Preserve embedded pull-request reviews/comments as JSONB while retaining their embedded IDs and timestamps, avoiding a response-shape change during the first cutover.
-- Preserve the existing user arrays as PostgreSQL `TEXT[]` fields in the first cutover to keep controller/API behavior unchanged.
-- Batch writes with duplicate-safe inserts, defer self-references, and verify every source ID so interrupted transfers can be rerun without duplicate records.
+- Preserve the existing user arrays as PostgreSQL TEXT[] fields in the first cutover to keep controller/API behavior unchanged; repository deletion removes references in the same PostgreSQL transaction, and the importer verifies every array ID resolves to an existing user or repository before cutover.
+- Batch writes with duplicate-safe inserts, defer self-references, preserve scalar Date values and JSONB timestamps, and verify every source ID plus user-array references so interrupted transfers can be rerun without duplicate records.
 - Produce per-table source/target counts and fail on missing IDs, foreign-key violations, duplicate/constraint failures, or row-count mismatches. Never log passwords, tokens, or full connection strings.
 
 ### Phase 4 — verification (local PostgreSQL suite passed; CI run pending)
 
-- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 613 backend integration tests across the 23 test files; the latest GitHub Actions run must also pass before merge/cutover.
+- Run the complete existing backend suite against PostgreSQL, plus the model-adapter integration verification. Local validation passed all 622 backend tests across the 24 test files, plus schema/constraint verification, guarded adapter/concurrency verification, nested-populate password redaction, and repository-array cleanup tests; the latest GitHub Actions run must also pass before merge/cutover.
 - Add parity tests for auth, repositories, issues, pull requests, reviews, comments, collaborators, organizations, teams, permissions, notifications, activity, tags, and releases.
-- Verify all foreign keys, unique constraints, case-insensitive email behavior, and transaction rollback.
+- Verify all foreign keys, unique constraints, legacy case-sensitive email semantics with case-insensitive login lookup, transaction rollback, concurrent review/comment saves, nested populate password redaction, and repository array cleanup.
 - Compare per-table row counts and sampled records before cutover.
 - Confirm Git repository data and object storage are unaffected.
 
 ### Phase 5 — controlled cutover (waiting on source access and data reconciliation)
 
 - Take a final MongoDB backup/export.
-- Briefly freeze application writes, run the final incremental/full idempotent import, and validate counts.
+- Freeze application writes before the final full import, take a verified backup/export, run the importer, reconcile source IDs and references, and obtain an explicit go/no-go before changing Render.
 - Set Render's `DATABASE_URL` to Neon's pooled URL and the Prisma direct/migration URL as required.
 - Deploy, then verify readiness, signup/login, repository CRUD, PR/review flows, permissions, notifications, realtime events, and Git operations.
 - Keep `POSTGRES_CUTOVER_ENABLED=false` until data import/count/reference reconciliation is accepted. Enable it only for the controlled deploy.
-- Keep MongoDB credentials and backup available for rollback until the PostgreSQL deployment is accepted.
+- Keep MongoDB read-only and retain its verified backup throughout the rollback window. Once PostgreSQL accepts writes, do not simply revert the app to MongoDB: that would lose post-cutover writes. A no-data-loss rollback requires keeping writes frozen while restoring PostgreSQL from a verified snapshot or performing a verified reverse sync to MongoDB before switching back.
 
 ### Phase 6 — cleanup (runtime Mongoose removal implemented; final operational cleanup pending cutover)
 
-- Remove the retained `MONGO_URI` source-import variable, importer and MongoDB operational references only after successful import, cutover and rollback-window expiry. The live backend no longer depends on Mongoose or MongoDB.
+- Remove the retained `MONGO_URI` source-import variable and MongoDB operational references only after successful import, cutover and rollback-window expiry. The importer may be archived for audit before removal. The live backend no longer depends on Mongoose or MongoDB.
 - Update README, deployment docs, seed scripts, and environment examples.
 - Retain a documented rollback window and archive the final export securely.
 
@@ -140,4 +140,4 @@ Preserve current Mongo ObjectId values as 24-character strings for primary and f
 
 ## Exit criteria
 
-The migration is complete only when the converted backend and full integration suite pass against PostgreSQL, all source MongoDB data is imported and reconciled, the deployed API is cut over and its auth/collaboration/Git flows are verified, and MongoDB is no longer required at runtime. The current branch does not claim data import or production cutover. Prisma 7.10.1 is supported; Prisma 6 support ended on 19 November 2026, so the migration branch uses Prisma 7 with the PostgreSQL driver adapter and an explicit Prisma config.
+The migration is complete only when the converted backend and full integration suite pass against PostgreSQL, frontend sign-in and core collaboration flows pass end-to-end, all source MongoDB data is imported and reconciled, the deployed API is cut over and its auth/collaboration/Git flows are verified, and MongoDB is no longer required at runtime. The current branch does not claim data import or production cutover. Prisma 7.10.1 is supported; Prisma 6 support ended on 19 November 2026, so the migration branch uses Prisma 7 with the PostgreSQL driver adapter and an explicit Prisma config.

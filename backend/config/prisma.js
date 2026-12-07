@@ -7,12 +7,24 @@ if (!connectionString) {
     throw new Error("DATABASE_URL is required to initialize Prisma PostgreSQL.");
 }
 
+function positiveIntegerEnvironmentValue(name, fallback) {
+    const value = process.env[name] || String(fallback);
+    if (!/^[1-9][0-9]*$/.test(value)) {
+        throw new Error(name + ' must be a positive integer; received ' + value + '.');
+    }
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed)) {
+        throw new Error(name + ' must be a safe positive integer.');
+    }
+    return parsed;
+}
+
 const adapter = new PrismaPg({
     connectionString,
     // Keep pool behavior bounded for Neon serverless and small Render instances.
-    max: Number.parseInt(process.env.PG_POOL_MAX || "5", 10),
-    connectionTimeoutMillis: Number.parseInt(process.env.PG_CONNECT_TIMEOUT_MS || "10000", 10),
-    idleTimeoutMillis: Number.parseInt(process.env.PG_IDLE_TIMEOUT_MS || "30000", 10),
+    max: positiveIntegerEnvironmentValue("PG_POOL_MAX", 5),
+    connectionTimeoutMillis: positiveIntegerEnvironmentValue("PG_CONNECT_TIMEOUT_MS", 10000),
+    idleTimeoutMillis: positiveIntegerEnvironmentValue("PG_IDLE_TIMEOUT_MS", 30000),
 });
 
 const prisma = new PrismaClient({ adapter });

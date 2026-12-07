@@ -1,4 +1,5 @@
 import { isValidObjectId } from "../models/prismaModelAdapter.js";
+import prisma from "../config/prisma.js";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -1172,45 +1173,28 @@ export const deleteRepository = async (req, res) => {
             }
         }
 
-        const issues = await Issue.find({
-            repository: repository._id
-        });
-
-        const issueIds = issues.map((issue) => issue._id);
-
-        await Collaborator.deleteMany({ repository: repository._id });
-
-        await Comment.deleteMany({
-            issue: { $in: issueIds }
-        });
-
-        await Issue.deleteMany({
-            repository: repository._id
-        });
-
-        await User.updateMany({}, {
-            $pull: {
-                starRepo: repository._id,
-                repositories: repository._id
+        // Keep relational cascades and denormalized user arrays in one transaction.
+        await prisma.$transaction(async (tx) => {
+            if (repository.upstreamRepository) {
+                await tx.repository.updateMany({
+                    where: { id: repository.upstreamRepository },
+                    data: { forks: { decrement: 1 } }
+                });
             }
+
+            await tx.$executeRaw`
+                UPDATE "users"
+                SET
+                    "starRepo" = array_remove(COALESCE("starRepo", ARRAY[]::TEXT[]), ${repository._id}),
+                    "repositories" = array_remove(COALESCE("repositories", ARRAY[]::TEXT[]), ${repository._id}),
+                    "updatedAt" = CURRENT_TIMESTAMP
+                WHERE
+                    ${repository._id} = ANY(COALESCE("starRepo", ARRAY[]::TEXT[]))
+                    OR ${repository._id} = ANY(COALESCE("repositories", ARRAY[]::TEXT[]))
+            `;
+
+            await tx.repository.delete({ where: { id: repository._id } });
         });
-
-        /* a deleted repository's forks become independent: clear their
-           upstream link so they stand alone with their copied history */
-        await Repository.updateMany(
-            { upstreamRepository: repository._id },
-            { $set: { upstreamRepository: null } }
-        );
-
-        /* deleting a fork decrements its upstream's fork count */
-        if (repository.upstreamRepository) {
-            await Repository.updateOne(
-                { _id: repository.upstreamRepository },
-                { $inc: { forks: -1 } }
-            );
-        }
-
-        await Repository.findByIdAndDelete(repository._id);
 
         try {
             await removeRepoStorageDir(repository.owner, repository._id);

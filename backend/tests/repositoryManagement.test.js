@@ -425,6 +425,32 @@ describe("deleteRepository", () => {
         );
     });
 
+    it("atomically removes a deleted repository from repository and star arrays", async () => {
+        const repo = await createRepo("array-cleanup-repo", "public");
+        await User.collection.updateOne(
+            { _id: owner._id },
+            { $addToSet: { repositories: repo._id, starRepo: repo._id } }
+        );
+        await User.collection.updateOne(
+            { _id: other._id },
+            { $addToSet: { starRepo: repo._id } }
+        );
+
+        const response = await jsonRequest(
+            "/api/repositories/" + repo._id,
+            "DELETE",
+            null,
+            ownerToken
+        );
+        assert.equal(response.status, 200);
+
+        const refreshedOwner = await User.findById(owner._id);
+        const refreshedOther = await User.findById(other._id);
+        assert.equal(refreshedOwner.repositories.includes(repo._id), false);
+        assert.equal(refreshedOwner.starRepo.includes(repo._id), false);
+        assert.equal(refreshedOther.starRepo.includes(repo._id), false);
+    });
+
     it("pulls the deleted repository from every user's starRepo", async () => {
         const repo = await createRepo("myrepo", "public");
 

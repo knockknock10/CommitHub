@@ -1,4 +1,5 @@
 import prisma from '../../config/prisma.js';
+import { assertDisposableTestDatabase } from '../../config/testDatabaseGuard.js';
 
 const TABLES = [
     'notifications', 'activities', 'review_comments', 'issue_comments', 'issues',
@@ -8,13 +9,15 @@ const TABLES = [
 ];
 
 export const connectTestDB = async () => {
-    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for PostgreSQL integration tests.');
+    assertDisposableTestDatabase();
     await prisma.$connect();
     await dropDatabase();
 };
 
 export const dropDatabase = async () => {
-    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${TABLES.map((name) => `"${name}"`).join(', ')} CASCADE`);
+    assertDisposableTestDatabase();
+    const tableNames = TABLES.map((name) => '"' + name + '"').join(', ');
+    await prisma.$executeRawUnsafe('TRUNCATE TABLE ' + tableNames + ' CASCADE');
 };
 
 export const disconnectTestDB = async () => {

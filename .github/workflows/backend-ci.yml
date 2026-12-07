@@ -28,13 +28,13 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_DB: commithub
+          POSTGRES_DB: commithub_test
           POSTGRES_USER: commithub
           POSTGRES_PASSWORD: commithub-ci-only-password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U commithub -d commithub"
+          --health-cmd "pg_isready -U commithub -d commithub_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
@@ -46,9 +46,11 @@ jobs:
     env:
       JWT_SECRET: commithub-ci-only-secret-that-is-not-used-outside-tests
       NODE_ENV: test
+      COMMIT_HUB_ALLOW_DISPOSABLE_DB_TESTS: '1'
       PORT: 5001
-      DATABASE_URL: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub?schema=public
-      DATABASE_URL_UNPOOLED: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub?schema=public
+      DATABASE_URL: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub_test?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub_test?schema=public
+      TEST_DATABASE_URL: postgresql://commithub:commithub-ci-only-password@127.0.0.1:5432/commithub_test?schema=public
 
     steps:
       - name: Check out repository
