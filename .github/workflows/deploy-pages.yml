@@ -40,6 +40,8 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+        env:
+          VITE_API_BASE_URL: https://commithub-backend-cbvm.onrender.com/api
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
