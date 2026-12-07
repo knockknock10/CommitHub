@@ -66,7 +66,7 @@ There are also Mongoose-specific references in shared access utilities, controll
 | TeamMembership | `team_memberships` |
 | TeamRepoPermission | `team_repo_permissions` |
 | User repositories / followedUsers / starRepo arrays | explicit relation tables such as `user_repositories`, `user_follows`, and `repository_stars` |
-| Repository branches array | keep Git refs authoritative in repository storage; only persist branch metadata if a concrete query/use case requires it |
+| Repository branches array | keep Git refs authoritative for branch contents, but migrate the persisted branch names or explicitly rewrite branch-protection and fork consumers to query Git refs |
 
 Preserve current Mongo ObjectId values as 24-character strings for primary and foreign keys during the first migration. This avoids changing IDs embedded in existing JWTs, API payloads, repository paths, and frontend routes. Add real foreign keys, uniqueness constraints, check constraints, and indexes to match the current Mongoose schema behavior.
 
