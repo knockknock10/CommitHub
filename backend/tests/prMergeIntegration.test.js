@@ -211,7 +211,7 @@ before(async () => {
     await Activity.deleteMany({});
     await Notification.deleteMany({});
     server = app.listen(0);
-    baseUrl = `http://localhost:${server.address().port}`;
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
 
     owner = await User.create({
         userName: "mergetestowner",
