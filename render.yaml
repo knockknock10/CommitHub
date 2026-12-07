@@ -18,10 +18,7 @@ services:
       - key: DATABASE_URL_UNPOOLED
         sync: false
       - key: POSTGRES_CUTOVER_ENABLED
-        value: "false"
-      # Keep the legacy source available only for the one-time data import.
-      - key: MONGO_URI
-        sync: false
+        value: "true"
       - key: JWT_SECRET
         sync: false
       - key: CORS_ORIGIN
