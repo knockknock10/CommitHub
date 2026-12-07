@@ -263,11 +263,11 @@ const RepositoryDetails = () => {
                     <div className="readme-content">
 
                         <h2>
-                            CommitHub
+                            Branchline
                         </h2>
 
                         <p>
-                            CommitHub is a Git-inspired version control and collaboration platform built for developers.
+                            Branchline is a Git-inspired version control and collaboration platform built for developers.
                         </p>
 
                         <p>

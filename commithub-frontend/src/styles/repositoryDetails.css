@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .repository-details-page {
-    max-width: 1200px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
 }
 
 /* ---- Overview --------------------------------------------------------- */
@@ -42,8 +42,6 @@
 .repo-about-title {
     font-size: var(--fs-xs);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--text-strong);
 }
 

@@ -13,6 +13,7 @@ import {
 } from "../components/ui/icons";
 import { fetchRepositories, fetchCollaboratingRepositories, fetchPullRequests } from "../api/repositoryApi";
 
+import "../styles/repositories.css";
 import "../styles/pullRequests.css";
 
 const formatDate = (timestamp) => {

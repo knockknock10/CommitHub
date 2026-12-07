@@ -1,5 +1,5 @@
 /* ============================================================================
-   Topbar — GitHub Professional Dark
+   Topbar
    ========================================================================== */
 
 .topbar {
@@ -9,7 +9,7 @@
     justify-content: space-between;
     padding: 0 16px;
     background: var(--bg);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-subtle);
     flex-shrink: 0;
     z-index: 100;
 }
@@ -39,7 +39,7 @@
     height: 32px;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius);
     color: var(--text-muted);
     cursor: pointer;
     transition: all var(--duration-fast) var(--ease);
@@ -92,7 +92,7 @@
     padding: 0 70px 0 32px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius);
     color: var(--text-strong);
     font-size: 14px;
     outline: none;

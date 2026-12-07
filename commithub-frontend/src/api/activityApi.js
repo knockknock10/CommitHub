@@ -8,7 +8,7 @@ export const fetchActivity = async (params) => {
         );
         return response.data;
     } catch (err) {
-        if (err.offline) throw new Error("Server unreachable");
+        if (err.offline) throw new Error("Server unreachable", { cause: err });
         throw err;
     }
 };
@@ -21,7 +21,7 @@ export const fetchRepositoryActivity = async (id, params) => {
         );
         return response.data;
     } catch (err) {
-        if (err.offline) throw new Error("Server unreachable");
+        if (err.offline) throw new Error("Server unreachable", { cause: err });
         throw err;
     }
 };

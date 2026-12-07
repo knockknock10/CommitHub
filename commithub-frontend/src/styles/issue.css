@@ -237,8 +237,8 @@
     line-height: 1;
 }
 
-.gh-issue-status.open { color: #3fb950; }
-.gh-issue-status.closed { color: #8b949e; }
+.gh-issue-status.open { color: var(--success); }
+.gh-issue-status.closed { color: var(--text-faint); }
 
 .gh-issue-link {
     color: var(--text-strong);

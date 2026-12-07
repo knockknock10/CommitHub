@@ -1,31 +1,57 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import Logo from "../ui/Logo";
+import ThemeToggle from "../ui/ThemeToggle";
+
+const NAV_LINKS = [
+    { href: "#features", label: "Features" },
+    { href: "#permissions", label: "Permissions" },
+    { href: "#cli", label: "Command line" }
+];
 
 const Navbar = () => {
+    const [open, setOpen] = useState(false);
+    const close = () => setOpen(false);
+
     return (
         <header className="ch-nav">
             <div className="ch-nav-inner">
-                <Link to="/" className="ch-nav-brand">
-                    <svg viewBox="0 0 32 32" fill="none" width="18" height="18" className="ch-nav-mark" aria-hidden="true">
-                        <path d="M16 2L2 9l14 7 14-7-14-7z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        <path d="M2 23l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        <path d="M2 16l14 7 14-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                    CommitHub
+                <Link to="/" className="ch-nav-brand" onClick={close}>
+                    <Logo size={24} />
+                    Branchline
                 </Link>
-                <nav className="ch-nav-links" aria-label="Primary">
-                    <a href="#features" className="ch-nav-link">What you get</a>
-                    <a href="#workflow" className="ch-nav-link">How it works</a>
-                    <a href="#repos" className="ch-nav-link">Repos</a>
-                    <a href="#collaborate" className="ch-nav-link">Collaborate</a>
+                <nav
+                    id="ch-nav-links"
+                    className={`ch-nav-links${open ? " ch-nav-links-open" : ""}`}
+                    aria-label="Primary"
+                >
+                    {NAV_LINKS.map((link) => (
+                        <a key={link.href} href={link.href} className="ch-nav-link" onClick={close}>
+                            {link.label}
+                        </a>
+                    ))}
+                    <Link to="/login" className="ch-nav-link ch-nav-link-mobile-only" onClick={close}>
+                        Sign in
+                    </Link>
                 </nav>
                 <div className="ch-nav-right">
-                    <a href="/login" className="ch-nav-signin">Sign in</a>
-                    <a href="/signup" className="ch-nav-cta">
-                        Get started
-                        <svg viewBox="0 0 16 16" fill="none" width="12" height="12" aria-hidden="true">
-                            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                    <ThemeToggle />
+                    <Link to="/login" className="ch-nav-signin">Sign in</Link>
+                    <Link to="/signup" className="ch-nav-cta">Get started</Link>
+                    <button
+                        type="button"
+                        className="ch-nav-toggle"
+                        aria-label={open ? "Close menu" : "Open menu"}
+                        aria-expanded={open}
+                        aria-controls="ch-nav-links"
+                        onClick={() => setOpen((value) => !value)}
+                    >
+                        <svg viewBox="0 0 16 16" fill="none" width="16" height="16" aria-hidden="true">
+                            {open
+                                ? <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                                : <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
                         </svg>
-                    </a>
+                    </button>
                 </div>
             </div>
         </header>

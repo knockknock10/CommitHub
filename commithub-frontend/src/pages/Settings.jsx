@@ -15,6 +15,7 @@ import {
     BuildingIcon,
     InfoIcon,
 } from "../components/ui/icons";
+import { useTheme } from "../context/ThemeContext";
 import "../styles/settings.css";
 
 const NAV_ITEMS = [
@@ -37,8 +38,15 @@ const emptyProfileErrors = {
     bio: ""
 };
 
+const THEME_OPTIONS = [
+    { value: "system", label: "System", desc: "Match your device" },
+    { value: "light", label: "Light", desc: "Bright and clear" },
+    { value: "dark", label: "Dark", desc: "Easy on the eyes" }
+];
+
 const Settings = () => {
     const { user } = useAuth();
+    const { theme, setTheme } = useTheme();
     const [activeTab, setActiveTab] = useState("profile");
     const [profileData, setProfileData] = useState({
         userName: "",
@@ -306,7 +314,7 @@ const Settings = () => {
                                     </h2>
                                     <p className="settings-section-desc">
                                         This information will be visible to
-                                        other CommitHub users.
+                                        other Branchline users.
                                     </p>
                                 </header>
 
@@ -381,7 +389,7 @@ const Settings = () => {
                                                     <Input
                                                         id="profile-username"
                                                         label="Username"
-                                                        hint="Your unique CommitHub username — used in URLs and activity."
+                                                        hint="Your unique Branchline username — used in URLs and activity."
                                                         type="text"
                                                         name="userName"
                                                         value={
@@ -498,7 +506,7 @@ const Settings = () => {
                                         Account
                                     </h2>
                                     <p className="settings-section-desc">
-                                        Basic information about your CommitHub
+                                        Basic information about your Branchline
                                         account.
                                     </p>
                                 </header>
@@ -571,7 +579,7 @@ const Settings = () => {
                                         <span className="settings-note-text">
                                             Password changes and two-factor
                                             authentication are not currently
-                                            supported by CommitHub. Sign-in is
+                                            supported by Branchline. Sign-in is
                                             managed with your account email and
                                             password.
                                         </span>
@@ -593,22 +601,25 @@ const Settings = () => {
                                         Appearance
                                     </h2>
                                     <p className="settings-section-desc">
-                                        Customize how CommitHub looks for you.
+                                        Customize how Branchline looks for you.
                                     </p>
                                 </header>
 
-                                <div className="settings-box settings-note-box">
-                                    <div className="settings-note">
-                                        <InfoIcon
-                                            size={16}
-                                            className="settings-note-icon"
-                                        />
-                                        <span className="settings-note-text">
-                                            CommitHub uses a single dark theme
-                                            tuned for developer workflows.
-                                            Theme customization is not
-                                            available yet.
-                                        </span>
+                                <div className="settings-box">
+                                    <div className="theme-options" role="radiogroup" aria-label="Theme">
+                                        {THEME_OPTIONS.map((option) => (
+                                            <button
+                                                key={option.value}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={theme === option.value}
+                                                className={`theme-option${theme === option.value ? " active" : ""}`}
+                                                onClick={() => setTheme(option.value)}
+                                            >
+                                                <span className="theme-option-name">{option.label}</span>
+                                                <span className="theme-option-desc">{option.desc}</span>
+                                            </button>
+                                        ))}
                                     </div>
                                 </div>
                             </section>
@@ -628,7 +639,7 @@ const Settings = () => {
                                     </h2>
                                     <p className="settings-section-desc">
                                         Control how you stay up to date with
-                                        activity on CommitHub.
+                                        activity on Branchline.
                                     </p>
                                 </header>
 
