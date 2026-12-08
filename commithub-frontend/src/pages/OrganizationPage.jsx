@@ -57,11 +57,11 @@ const OrganizationPage = () => {
         } finally {
             setLoading(false);
         }
-    }, [loadOrganization]);
+    }, [slug]);
 
     useEffect(() => {
         loadOrganization();
-    }, [slug]);
+    }, [loadOrganization]);
 
     const handleAddMember = async (e) => {
         e.preventDefault();
