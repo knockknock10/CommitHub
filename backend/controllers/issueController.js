@@ -6,7 +6,7 @@ import {
     buildNotificationMessage
 } from "../services/notificationService.js";
 import { createActivity } from "../services/activityService.js";
-import { ISSUE_LABELS } from "../../shared/issueLabels.js";
+import { ISSUE_LABELS } from "../constants/issueLabels.js";
 
 const ISSUE_LABEL_SET = new Set(ISSUE_LABELS);
 
