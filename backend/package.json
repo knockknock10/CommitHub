@@ -20,7 +20,8 @@
     "db:verify-adapter": "node scripts/verify-model-adapter.js",
     "postinstall": "prisma generate",
     "prestart": "node scripts/migrate-on-cutover.js",
-    "db:seed:demo": "node scripts/seed-demo.js"
+    "db:seed:demo": "node scripts/seed-demo.js",
+    "db:seed:demo-content": "node scripts/seed-demo-content.js"
   },
   "keywords": [
     "version-control",
