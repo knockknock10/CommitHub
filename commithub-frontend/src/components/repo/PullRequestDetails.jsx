@@ -84,6 +84,10 @@ const PullRequestDetails = ({ repository, isOwner }) => {
 
     useEffect(() => {
         let current = true;
+        setPr(null);
+        setReviews([]);
+        setReviewError("");
+        setActionError("");
         loadPR(() => current);
         loadReviews(() => current);
         return () => {
