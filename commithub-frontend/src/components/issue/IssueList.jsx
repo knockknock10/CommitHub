@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { IssueIcon, CloseIcon, PlusIcon } from "../ui/icons";
 import { getIssues } from "../../api/issueApi";
@@ -12,7 +12,7 @@ const IssueList = ({ repositoryId }) => {
     const [filter, setFilter] = useState("open");
     const [showForm, setShowForm] = useState(false);
 
-    const loadIssues = async () => {
+    const loadIssues = useCallback(async () => {
         setLoading(true);
         setError("");
         try {
@@ -23,7 +23,7 @@ const IssueList = ({ repositoryId }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [loadIssues]);
 
     useEffect(() => {
         loadIssues();
