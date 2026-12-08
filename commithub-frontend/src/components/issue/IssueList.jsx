@@ -23,11 +23,11 @@ const IssueList = ({ repositoryId }) => {
         } finally {
             setLoading(false);
         }
-    }, [loadIssues]);
+    }, [repositoryId]);
 
     useEffect(() => {
         loadIssues();
-    }, [repositoryId]);
+    }, [loadIssues]);
 
     const openCount = issues.filter((issue) => issue.status === "open").length;
     const closedCount = issues.length - openCount;
