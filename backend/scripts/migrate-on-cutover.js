@@ -22,8 +22,13 @@ if (process.env.DEMO_SEED_ENABLED === 'true') {
         const seed = spawnSync(process.execPath, [script], { stdio: 'inherit', env: process.env });
         if (seed.error) {
             console.error(`Unable to start ${script}:`, seed.error.message);
-            process.exit(1);
+            if (script === 'scripts/seed-demo.js') process.exit(1);
+            console.error('Demo repository content is optional; continuing startup.');
+            continue;
         }
-        if (seed.status !== 0) process.exit(seed.status ?? 1);
+        if (seed.status !== 0) {
+            if (script === 'scripts/seed-demo.js') process.exit(seed.status ?? 1);
+            console.error(`${script} exited with ${seed.status}; continuing startup.`);
+        }
     }
 }
