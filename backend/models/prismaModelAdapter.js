@@ -920,7 +920,12 @@ export function createModelAdapter(modelName, fields) {
                     const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                         Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
                     let after;
-                    if (!incrementFields.length && !Object.keys(changes.addToSet).length && !Object.keys(changes.push).length && !Object.keys(changes.pull).length && !changes.unset.length) {
+                    const hasSetChanges = Object.keys(changes.set).length > 0;
+                    const hasArrayChanges = Object.keys(changes.addToSet).length || Object.keys(changes.push).length || Object.keys(changes.pull).length;
+                    if (!hasSetChanges && !incrementFields.length && !hasArrayChanges && !changes.unset.length) {
+                        // Preserve Mongo-compatible no-op semantics for {} and {$set: {}}.
+                        after = before;
+                    } else if (hasSetChanges && !incrementFields.length && !hasArrayChanges && !changes.unset.length) {
                         // A read followed by update({ where: { id } }) is not a
                         // compare-and-set: two requests can both read the same
                         // state and both overwrite it. Keep the original filter
@@ -932,7 +937,7 @@ export function createModelAdapter(modelName, fields) {
                                 id: current._id
                             },
                             data: {
-                                ...changes.set,
+                                ...Object.fromEntries(Object.entries(changes.set).map(([key, value]) => [mapKey(key), value])),
                                 updatedAt: new Date()
                             }
                         });
