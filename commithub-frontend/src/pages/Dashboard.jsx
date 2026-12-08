@@ -58,7 +58,7 @@ const Dashboard = () => {
         } finally {
             setProfileLoading(false);
         }
-    }, [loadProfile, loadRepositories, loadActivity]);
+    }, [user._id]);
 
     const loadRepositories = useCallback(async () => {
         setReposLoading(true);
@@ -93,7 +93,7 @@ const Dashboard = () => {
         loadProfile();
         loadRepositories();
         loadActivity();
-    }, [user._id]);
+    }, [loadProfile, loadRepositories, loadActivity]);
 
     const starredRepos = profile?.starRepo || [];
 
