@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import {
@@ -24,6 +24,7 @@ const IssuePage = () => {
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [statusBusy, setStatusBusy] = useState(false);
+    const activeRequestRef = useRef(0);
 
     const loadIssue = useCallback(async (issueId, isCurrent = () => true) => {
         setLoading(true);
@@ -48,51 +49,55 @@ const IssuePage = () => {
     }, []);
 
     useEffect(() => {
-        let current = true;
+        const requestId = ++activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         setIssue(null);
         setComments([]);
         setEditing(false);
-        loadIssue(id, () => current);
-        loadComments(id, () => current);
+        setError("");
+        loadIssue(id, isCurrent);
+        loadComments(id, isCurrent);
         return () => {
-            current = false;
+            if (activeRequestRef.current === requestId) activeRequestRef.current += 1;
         };
     }, [id, loadIssue, loadComments]);
 
     const handleCommentSubmit = async () => {
-        if (!comment.trim()) return;
+        if (!comment.trim() || !issue) return;
+        const issueId = issue._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         setSubmitting(true);
         setError("");
         try {
-            await createComment(issue._id, { content: comment });
+            await createComment(issueId, { content: comment });
+            if (!isCurrent()) return;
             setComment("");
-            await loadComments(issue._id);
-            const refreshed = await getIssueById(issue._id);
-            setIssue(refreshed);
+            await loadComments(issueId, isCurrent);
+            const refreshed = await getIssueById(issueId);
+            if (isCurrent()) setIssue(refreshed);
         } catch {
-            setError("Failed to post comment.");
+            if (isCurrent()) setError("Failed to post comment.");
         } finally {
-            setSubmitting(false);
+            if (isCurrent()) setSubmitting(false);
         }
     };
 
     const handleStatusToggle = async () => {
         if (!issue) return;
+        const issueId = issue._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         setStatusBusy(true);
         setError("");
         try {
-            if (issue.status === "open") {
-                await closeIssue(issue._id);
-            } else {
-                await reopenIssue(issue._id);
-            }
-            await loadIssue(issue._id);
+            if (issue.status === "open") await closeIssue(issueId);
+            else await reopenIssue(issueId);
+            await loadIssue(issueId, isCurrent);
         } catch (err) {
-            setError(
-                err.response?.data?.message || "Failed to update issue status."
-            );
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to update issue status.");
         } finally {
-            setStatusBusy(false);
+            if (isCurrent()) setStatusBusy(false);
         }
     };
 
@@ -102,33 +107,44 @@ const IssuePage = () => {
     };
 
     const saveEdit = async () => {
+        if (!issue) return;
+        const issueId = issue._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         setError("");
         try {
-            await updateIssue(issue._id, draft);
+            await updateIssue(issueId, draft);
+            if (!isCurrent()) return;
             setEditing(false);
-            await loadIssue(issue._id);
+            await loadIssue(issueId, isCurrent);
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to update issue.");
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to update issue.");
         }
     };
 
     const removeIssue = async () => {
         if (!window.confirm("Delete this issue and its comments?")) return;
+        const issueId = issue?._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         try {
-            await deleteIssue(issue._id);
-            navigate("/issues");
+            await deleteIssue(issueId);
+            if (isCurrent()) navigate("/issues");
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to delete issue.");
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to delete issue.");
         }
     };
 
     const removeComment = async (commentId) => {
         if (!window.confirm("Delete this comment?")) return;
+        const issueId = issue?._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         try {
             await deleteComment(commentId);
-            await loadComments(issue._id);
+            await loadComments(issueId, isCurrent);
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to delete comment.");
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to delete comment.");
         }
     };
 
