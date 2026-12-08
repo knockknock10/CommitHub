@@ -19,6 +19,18 @@ describe("production CORS origin policy", () => {
         assert.equal(isAllowedCorsOrigin("http://commit-hub.netlify.app"), false);
     });
 
+
+    it("keeps configured origins restrictive in non-production environments", () => {
+        assert.equal(isAllowedCorsOrigin("http://localhost:5173", {
+            configuredOrigins: ["https://trusted.example"],
+            isProduction: false
+        }), false);
+        assert.equal(isAllowedCorsOrigin("https://trusted.example", {
+            configuredOrigins: ["https://trusted.example"],
+            isProduction: false
+        }), true);
+    });
+
     it("allows requests without an Origin header and permits development origins", () => {
         assert.equal(isAllowedCorsOrigin(undefined), true);
         assert.equal(isAllowedCorsOrigin("http://localhost:5173", { isProduction: false }), true);
