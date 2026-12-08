@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import { createOrganization } from "../api/organizationApi";
 import { getUserProfile, updateUserProfile } from "../api/userApi";
@@ -46,6 +46,7 @@ const THEME_OPTIONS = [
 
 const Settings = () => {
     const { user } = useAuth();
+    const userId = user?._id;
     const { theme, setTheme } = useTheme();
     const [activeTab, setActiveTab] = useState("profile");
     const [profileData, setProfileData] = useState({
@@ -79,13 +80,13 @@ const Settings = () => {
         text: ""
     });
 
-    const fetchProfile = async () => {
-        if (!user?._id) return;
+    const fetchProfile = useCallback(async () => {
+        if (!userId) return;
         setProfileLoading(true);
         setProfileLoadError("");
         setProfileMessage({ type: "", text: "" });
         try {
-            const data = await getUserProfile(user._id);
+            const data = await getUserProfile(userId);
             setProfileData({
                 userName: data.userName || "",
                 email: data.email || "",
@@ -99,11 +100,11 @@ const Settings = () => {
         } finally {
             setProfileLoading(false);
         }
-    };
+    }, [userId]);
 
     useEffect(() => {
         fetchProfile();
-    }, [user]);
+    }, [fetchProfile]);
 
     const handleProfileChange = (e) => {
         const { name, value } = e.target;

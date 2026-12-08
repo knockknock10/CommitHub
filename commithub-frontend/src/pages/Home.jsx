@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import StateBlock from "../components/ui/StateBlock";
@@ -290,6 +290,7 @@ const FeedRow = ({ activity }) => {
 const Home = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
+    const userName = user?.userName;
 
     const [activities, setActivities] = useState([]);
     const [feedLoading, setFeedLoading] = useState(true);
@@ -314,7 +315,7 @@ const Home = () => {
     const [discoverLoading, setDiscoverLoading] = useState(true);
     const [discoverError, setDiscoverError] = useState("");
 
-    const loadFeed = async () => {
+    const loadFeed = useCallback(async () => {
         setFeedLoading(true);
         setFeedError("");
         try {
@@ -327,9 +328,9 @@ const Home = () => {
         } finally {
             setFeedLoading(false);
         }
-    };
+    }, []);
 
-    const loadRepositories = async () => {
+    const loadRepositories = useCallback(async () => {
         setReposLoading(true);
         setReposError("");
         try {
@@ -343,14 +344,14 @@ const Home = () => {
         } finally {
             setReposLoading(false);
         }
-    };
+    }, []);
 
-    const loadIssues = async () => {
+    const loadIssues = useCallback(async () => {
         setIssuesLoading(true);
         setIssuesError("");
         try {
             const repos = await loadTrackedRepositories({
-                userName: user?.userName
+                userName
             });
             const arrays = await Promise.all(
                 repos.map(async (repository) => {
@@ -382,14 +383,14 @@ const Home = () => {
         } finally {
             setIssuesLoading(false);
         }
-    };
+    }, [userName]);
 
-    const loadPullRequests = async () => {
+    const loadPullRequests = useCallback(async () => {
         setPrsLoading(true);
         setPrsError("");
         try {
             const repos = await loadTrackedRepositories({
-                userName: user?.userName
+                userName
             });
             const arrays = await Promise.all(
                 repos.map(async (repository) => {
@@ -424,9 +425,9 @@ const Home = () => {
         } finally {
             setPrsLoading(false);
         }
-    };
+    }, [userName]);
 
-    const loadDiscover = async () => {
+    const loadDiscover = useCallback(async () => {
         setDiscoverLoading(true);
         setDiscoverError("");
         try {
@@ -442,7 +443,7 @@ const Home = () => {
         } finally {
             setDiscoverLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         loadFeed();
@@ -450,7 +451,7 @@ const Home = () => {
         loadIssues();
         loadPullRequests();
         loadDiscover();
-    }, []);
+    }, [loadFeed, loadRepositories, loadIssues, loadPullRequests, loadDiscover]);
 
     return (
         <DashboardLayout>

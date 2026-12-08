@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
     fetchRelease,
     fetchRepositoryTags,
@@ -49,7 +49,7 @@ const ReleaseDetails = ({ repository, isOwner, releaseId, onBack }) => {
     const [message, setMessage] = useState("");
     const [messageType, setMessageType] = useState("");
 
-    const loadRelease = async () => {
+    const loadRelease = useCallback(async () => {
         setLoading(true);
         setError("");
 
@@ -67,11 +67,11 @@ const ReleaseDetails = ({ repository, isOwner, releaseId, onBack }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [repository._id, releaseId]);
 
     useEffect(() => {
         loadRelease();
-    }, [repository._id, releaseId]);
+    }, [loadRelease]);
 
     useEffect(() => {
         const loadTags = async () => {

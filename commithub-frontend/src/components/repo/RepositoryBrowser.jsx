@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     BranchIcon,
     FolderIcon,
@@ -12,8 +12,13 @@ import {
     fetchRepositoryBranchTree,
     fetchRepositoryFile,
     fetchRepositoryBranchBlob,
-    fetchRepositoryBranches
+    fetchRepositoryBranches,
+    createRepositoryFile,
+    updateRepositoryFile,
+    deleteRepositoryFile
 } from "../../api/repositoryApi";
+import Button from "../ui/Button";
+import FileEditorModal from "./FileEditorModal";
 import { formatRelativeTime } from "../../utils/activityUtils";
 import renderMarkdown from "../../utils/renderMarkdown";
 
@@ -54,6 +59,10 @@ const RepositoryBrowser = ({ repository }) => {
     const [copied, setCopied] = useState(false);
 
     const [readme, setReadme] = useState(null);
+    const [editor, setEditor] = useState(null);
+    const [actionError, setActionError] = useState("");
+    const entriesRequestRef = useRef(0);
+    const fileRequestRef = useRef(0);
 
     const fetchBranchFile = useCallback(
         async (filePath) => {
@@ -67,6 +76,7 @@ const RepositoryBrowser = ({ repository }) => {
 
     const loadEntries = useCallback(
         async (path, targetBranch) => {
+            const requestId = ++entriesRequestRef.current;
             setEntriesLoading(true);
             setEntriesError("");
 
@@ -79,14 +89,16 @@ const RepositoryBrowser = ({ repository }) => {
                               targetBranch,
                               path
                           );
-                setEntries(data.entries || []);
+                if (requestId === entriesRequestRef.current) setEntries(data.entries || []);
             } catch (error) {
-                setEntriesError(
-                    error.response?.data?.message ||
-                        "Failed to load repository contents"
-                );
+                if (requestId === entriesRequestRef.current) {
+                    setEntriesError(
+                        error.response?.data?.message ||
+                            "Failed to load repository contents"
+                    );
+                }
             } finally {
-                setEntriesLoading(false);
+                if (requestId === entriesRequestRef.current) setEntriesLoading(false);
             }
         },
         [repoId, worktreeBranch]
@@ -162,6 +174,8 @@ const RepositoryBrowser = ({ repository }) => {
     }, [currentPath, currentBranch, entries, worktreeBranch, fetchBranchFile]);
 
     const openFile = async (filePath) => {
+        const requestId = ++fileRequestRef.current;
+        setActionError("");
         setSelectedFile(filePath);
         setFileData(null);
         setFileError("");
@@ -170,17 +184,21 @@ const RepositoryBrowser = ({ repository }) => {
 
         try {
             const data = await fetchBranchFile(filePath);
-            setFileData(data);
+            if (requestId === fileRequestRef.current) setFileData(data);
         } catch (error) {
-            setFileError(
-                error.response?.data?.message || "Failed to load file"
-            );
+            if (requestId === fileRequestRef.current) {
+                setFileError(
+                    error.response?.data?.message || "Failed to load file"
+                );
+            }
         } finally {
-            setFileLoading(false);
+            if (requestId === fileRequestRef.current) setFileLoading(false);
         }
     };
 
     const navigateTo = (path) => {
+        fileRequestRef.current += 1;
+        setActionError("");
         setSelectedFile(null);
         setFileData(null);
         setFileError("");
@@ -201,6 +219,37 @@ const RepositoryBrowser = ({ repository }) => {
             setTimeout(() => setCopied(false), 2000);
         } catch {
             setCopied(false);
+        }
+    };
+
+    const canEdit = currentBranch === worktreeBranch && (
+        repository.isOwner ||
+        ["owner", "admin", "maintainer", "developer"].includes(repository.userRole)
+    );
+
+    const saveFile = async (path, content) => {
+        if (editor.path) {
+            await updateRepositoryFile(repoId, editor.path, content, fileData?.hash);
+            loadEntries(currentPath, currentBranch);
+            setEditor(null);
+            await openFile(editor.path);
+        } else {
+            await createRepositoryFile(repoId, path, content);
+            setEditor(null);
+            navigateTo(currentPath);
+            loadEntries(currentPath, currentBranch);
+        }
+    };
+
+    const removeFile = async () => {
+        if (!window.confirm(`Delete ${selectedFile}?`)) return;
+        setActionError("");
+        try {
+            await deleteRepositoryFile(repoId, selectedFile);
+            navigateTo(currentPath);
+            loadEntries(currentPath, currentBranch);
+        } catch (error) {
+            setActionError(error.response?.data?.message || "Could not delete the file.");
         }
     };
 
@@ -256,7 +305,18 @@ const RepositoryBrowser = ({ repository }) => {
                                 {copied ? "Copied" : "Copy"}
                             </button>
                         )}
+                        {canEdit && fileData && !fileData.binary && !fileData.tooLarge && (
+                            <Button size="small" variant="secondary" onClick={() => setEditor({ path: selectedFile, content: fileData.content || "" })}>
+                                Edit
+                            </Button>
+                        )}
+                        {canEdit && fileData && (
+                            <Button size="small" variant="danger" onClick={removeFile}>
+                                Delete
+                            </Button>
+                        )}
                     </div>
+                    {actionError && <p role="alert" style={{ color: "var(--danger)" }}>{actionError}</p>}
 
                     {fileLoading && (
                         <div className="shared-loading">
@@ -327,6 +387,11 @@ const RepositoryBrowser = ({ repository }) => {
                             </select>
                             <ChevronRightIcon className="repo-branch-chevron" size={12} />
                         </span>
+                        {canEdit && (
+                            <Button size="small" variant="secondary" onClick={() => setEditor({ folder: currentPath ? `${currentPath}/` : "" })}>
+                                New file
+                            </Button>
+                        )}
                         <span className="repo-entry-count">
                             {entriesLoading
                                 ? "…"
@@ -499,6 +564,15 @@ const RepositoryBrowser = ({ repository }) => {
                         </div>
                     )}
                 </div>
+            )}
+            {editor && (
+                <FileEditorModal
+                    key={editor.path || "new"}
+                    isOpen
+                    file={editor}
+                    onClose={() => setEditor(null)}
+                    onSave={saveFile}
+                />
             )}
         </div>
     );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import ActivityItem from "../components/activity/ActivityItem";
@@ -45,7 +45,7 @@ const Dashboard = () => {
 
     const navigate = useNavigate();
 
-    const loadProfile = async () => {
+    const loadProfile = useCallback(async () => {
         setProfileLoading(true);
         setProfileError("");
         try {
@@ -58,9 +58,9 @@ const Dashboard = () => {
         } finally {
             setProfileLoading(false);
         }
-    };
+    }, [user._id]);
 
-    const loadRepositories = async () => {
+    const loadRepositories = useCallback(async () => {
         setReposLoading(true);
         setReposError("");
         try {
@@ -71,9 +71,9 @@ const Dashboard = () => {
         } finally {
             setReposLoading(false);
         }
-    };
+    }, []);
 
-    const loadActivity = async () => {
+    const loadActivity = useCallback(async () => {
         setActivityLoading(true);
         setActivityError("");
         try {
@@ -87,13 +87,13 @@ const Dashboard = () => {
         } finally {
             setActivityLoading(false);
         }
-    };
+    }, [user._id]);
 
     useEffect(() => {
         loadProfile();
         loadRepositories();
         loadActivity();
-    }, [user._id]);
+    }, [loadProfile, loadRepositories, loadActivity]);
 
     const starredRepos = profile?.starRepo || [];
 

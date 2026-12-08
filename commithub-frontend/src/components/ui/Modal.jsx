@@ -14,7 +14,11 @@ const Modal = ({ isOpen, onClose, title, children, footer }) => {
         document.addEventListener("keydown", onKey);
         // move focus into the modal on open
         const prev = document.activeElement;
-        containerRef.current?.focus();
+        // Preserve an auto-focused control inside the dialog (for example the
+        // new-file path field) instead of immediately moving focus to the shell.
+        if (!containerRef.current?.contains(prev)) {
+            containerRef.current?.focus();
+        }
         return () => {
             document.removeEventListener("keydown", onKey);
             if (prev && typeof prev.focus === "function") prev.focus();

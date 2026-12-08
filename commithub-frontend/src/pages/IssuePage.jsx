@@ -1,17 +1,22 @@
-import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import {
     UserIcon,
     CloseIcon,
     CheckIcon
 } from "../components/ui/icons";
-import { getIssueById, closeIssue, reopenIssue } from "../api/issueApi";
-import { getComments, createComment } from "../api/commentApi";
+import { getIssueById, closeIssue, reopenIssue, updateIssue, deleteIssue } from "../api/issueApi";
+import { getComments, createComment, deleteComment } from "../api/commentApi";
+import { useAuth } from "../context/AuthContext";
 import "../styles/issuePage.css";
 
 const IssuePage = () => {
     const { id } = useParams();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState({ title: "", description: "" });
     const [issue, setIssue] = useState(null);
     const [comments, setComments] = useState([]);
     const [comment, setComment] = useState("");
@@ -19,68 +24,129 @@ const IssuePage = () => {
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [statusBusy, setStatusBusy] = useState(false);
+    const activeRequestRef = useRef(0);
 
-    const loadIssue = async (issueId) => {
+    const loadIssue = useCallback(async (issueId, isCurrent = () => true) => {
         setLoading(true);
         setError("");
         try {
             const data = await getIssueById(issueId);
-            setIssue(data);
+            if (isCurrent()) setIssue(data);
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to load issue.");
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to load issue.");
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
-    };
+    }, []);
 
-    const loadComments = async (issueId) => {
+    const loadComments = useCallback(async (issueId, isCurrent = () => true) => {
         try {
             const data = await getComments(issueId);
-            setComments(data || []);
+            if (isCurrent()) setComments(data || []);
         } catch {
-            setComments([]);
+            if (isCurrent()) setComments([]);
         }
-    };
+    }, []);
 
     useEffect(() => {
-        loadIssue(id);
-        loadComments(id);
-    }, [id]);
+        const requestId = ++activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
+        setIssue(null);
+        setComments([]);
+        setEditing(false);
+        setSubmitting(false);
+        setStatusBusy(false);
+        setError("");
+        loadIssue(id, isCurrent);
+        loadComments(id, isCurrent);
+        return () => {
+            if (activeRequestRef.current === requestId) activeRequestRef.current += 1;
+        };
+    }, [id, loadIssue, loadComments]);
 
     const handleCommentSubmit = async () => {
-        if (!comment.trim()) return;
+        if (!comment.trim() || !issue) return;
+        const issueId = issue._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         setSubmitting(true);
         setError("");
         try {
-            await createComment(issue._id, { content: comment });
+            await createComment(issueId, { content: comment });
+            if (!isCurrent()) return;
             setComment("");
-            await loadComments(issue._id);
-            const refreshed = await getIssueById(issue._id);
-            setIssue(refreshed);
+            await loadComments(issueId, isCurrent);
+            const refreshed = await getIssueById(issueId);
+            if (isCurrent()) setIssue(refreshed);
         } catch {
-            setError("Failed to post comment.");
+            if (isCurrent()) setError("Failed to post comment.");
         } finally {
-            setSubmitting(false);
+            if (isCurrent()) setSubmitting(false);
         }
     };
 
     const handleStatusToggle = async () => {
         if (!issue) return;
+        const issueId = issue._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
         setStatusBusy(true);
         setError("");
         try {
-            if (issue.status === "open") {
-                await closeIssue(issue._id);
-            } else {
-                await reopenIssue(issue._id);
-            }
-            await loadIssue(issue._id);
+            if (issue.status === "open") await closeIssue(issueId);
+            else await reopenIssue(issueId);
+            await loadIssue(issueId, isCurrent);
         } catch (err) {
-            setError(
-                err.response?.data?.message || "Failed to update issue status."
-            );
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to update issue status.");
         } finally {
-            setStatusBusy(false);
+            if (isCurrent()) setStatusBusy(false);
+        }
+    };
+
+    const startEdit = () => {
+        setDraft({ title: issue.title, description: issue.description });
+        setEditing(true);
+    };
+
+    const saveEdit = async () => {
+        if (!issue) return;
+        const issueId = issue._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
+        setError("");
+        try {
+            await updateIssue(issueId, draft);
+            if (!isCurrent()) return;
+            setEditing(false);
+            await loadIssue(issueId, isCurrent);
+        } catch (err) {
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to update issue.");
+        }
+    };
+
+    const removeIssue = async () => {
+        if (!window.confirm("Delete this issue and its comments?")) return;
+        const issueId = issue?._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
+        try {
+            await deleteIssue(issueId);
+            if (isCurrent()) navigate("/issues");
+        } catch (err) {
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to delete issue.");
+        }
+    };
+
+    const removeComment = async (commentId) => {
+        if (!window.confirm("Delete this comment?")) return;
+        const issueId = issue?._id;
+        const requestId = activeRequestRef.current;
+        const isCurrent = () => activeRequestRef.current === requestId;
+        try {
+            await deleteComment(commentId);
+            await loadComments(issueId, isCurrent);
+        } catch (err) {
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to delete comment.");
         }
     };
 
@@ -122,14 +188,32 @@ const IssuePage = () => {
     }
 
     const isOpen = issue.status === "open";
+    const isAuthor = user && String(issue.author?._id) === String(user._id);
+    const isRepoOwner = user && String(issue.repositoryOwner) === String(user._id);
+    const canManageIssue = Boolean(isAuthor || isRepoOwner);
 
     return (
         <DashboardLayout>
             <div className="gh-issue-page">
                 <div className="gh-issue-header">
                     <div className="gh-issue-title-row">
-                        <h1 className="gh-issue-title">{issue.title}</h1>
+                        {editing ? (
+                            <input
+                                className="gh-issue-title-input"
+                                aria-label="Issue title"
+                                value={draft.title}
+                                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                            />
+                        ) : (
+                            <h1 className="gh-issue-title">{issue.title}</h1>
+                        )}
                         <div className="gh-issue-header-actions">
+                            {canManageIssue && !editing && (
+                                <>
+                                    <button className="gh-issue-status-btn" onClick={startEdit}>Edit</button>
+                                    <button className="gh-issue-status-btn" onClick={removeIssue}>Delete</button>
+                                </>
+                            )}
                             <button
                                 className={`gh-issue-status-btn ${isOpen ? "open" : "closed"}`}
                                 onClick={handleStatusToggle}
@@ -155,6 +239,8 @@ const IssuePage = () => {
                     </div>
                 </div>
 
+                {error && <p role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+
                 <div className="gh-issue-main">
                     <div className="gh-issue-conversation">
                         <div className="gh-comment-list">
@@ -173,7 +259,22 @@ const IssuePage = () => {
                                     </div>
                                 </div>
                                 <div className="gh-comment-body">
-                                    <p>{issue.description}</p>
+                                    {editing ? (
+                                        <>
+                                            <textarea
+                                                className="gh-comment-textarea"
+                                                aria-label="Issue description"
+                                                value={draft.description}
+                                                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                                            />
+                                            <div className="gh-comment-box-footer">
+                                                <button className="gh-issue-status-btn" onClick={() => setEditing(false)}>Cancel</button>
+                                                <button className="gh-comment-submit" onClick={saveEdit} disabled={!draft.title.trim() || !draft.description.trim()}>Save</button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <p>{issue.description}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -196,6 +297,9 @@ const IssuePage = () => {
                                             {new Date(c.createdAt).toLocaleDateString()}
                                         </span>
                                     </div>
+                                    {user && (String(c.author?._id) === String(user._id) || isRepoOwner) && (
+                                        <button className="gh-issue-status-btn" onClick={() => removeComment(c._id)}>Delete</button>
+                                    )}
                                 </div>
                                         <div className="gh-comment-body">
                                             <p>{c.content}</p>
