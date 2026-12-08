@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
     PullRequestIcon,
@@ -41,7 +41,7 @@ const PullRequestList = ({ repository, isOwner, initialNumber }) => {
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState("");
 
-    const loadPRs = async () => {
+    const loadPRs = useCallback(async () => {
         setLoading(true);
         setError("");
         try {
@@ -54,7 +54,7 @@ const PullRequestList = ({ repository, isOwner, initialNumber }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [loadPRs]);
 
     useEffect(() => {
         loadPRs();
