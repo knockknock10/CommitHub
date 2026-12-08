@@ -143,7 +143,7 @@ const PullRequestDetails = ({ repository, isOwner }) => {
     };
 
     if (loading) return <div className="shared-loading"><p>Loading pull request...</p></div>;
-    if (error && !pr) return <div className="shared-error"><p>{error}</p><button className="state-btn" onClick={loadPR}>Retry</button></div>;
+    if (error && !pr) return <div className="shared-error"><p>{error}</p><button className="state-btn" onClick={() => loadPR()}>Retry</button></div>;
     if (!pr) return <div className="shared-error"><p>Pull request not found.</p></div>;
 
     const author = pr.author?.userName || "Unknown";
