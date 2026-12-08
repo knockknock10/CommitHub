@@ -40,7 +40,7 @@ app.use((req, res, next) => {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("X-XSS-Protection", "1; mode=block");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://commithub-backend-cbvm.onrender.com wss://commithub-backend-cbvm.onrender.com");
     next();
 });
 
@@ -90,10 +90,19 @@ const rateLimiter = (req, res, next) => {
 app.use(express.json({ limit: "4mb" }));
 
 /* CORS - restrict to configured origins in production */
+const configuredCorsOrigins = new Set(
+    (process.env.CORS_ORIGIN || "").split(",").map((origin) => origin.trim()).filter(Boolean)
+);
+const isNetlifyCommitHubOrigin = (origin) =>
+    /^https:\/\/(?:deploy-preview-\\d+--)?commit-hub\\.netlify\\.app$/.test(origin);
+
 const corsOptions = {
-    origin: process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(",").map(o => o.trim())
-        : !config.isProduction, // Open in development; closed in production until CORS_ORIGIN is set
+    origin: (origin, callback) => {
+        if (!origin || !config.isProduction || configuredCorsOrigins.has(origin) || isNetlifyCommitHubOrigin(origin)) {
+            return callback(null, true);
+        }
+        return callback(null, false);
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
