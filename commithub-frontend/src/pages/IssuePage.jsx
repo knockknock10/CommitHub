@@ -163,7 +163,9 @@ const IssuePage = () => {
     }
 
     const isOpen = issue.status === "open";
-    const isAuthor = user && issue.author?._id === user._id;
+    const isAuthor = user && String(issue.author?._id) === String(user._id);
+    const isRepoOwner = user && String(issue.repositoryOwner) === String(user._id);
+    const canManageIssue = Boolean(isAuthor || isRepoOwner);
 
     return (
         <DashboardLayout>
@@ -172,7 +174,7 @@ const IssuePage = () => {
                     <div className="gh-issue-title-row">
                         {editing ? (
                             <input
-                                className="gh-comment-textarea"
+                                className="gh-issue-title-input"
                                 aria-label="Issue title"
                                 value={draft.title}
                                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -181,7 +183,7 @@ const IssuePage = () => {
                             <h1 className="gh-issue-title">{issue.title}</h1>
                         )}
                         <div className="gh-issue-header-actions">
-                            {isAuthor && !editing && (
+                            {canManageIssue && !editing && (
                                 <>
                                     <button className="gh-issue-status-btn" onClick={startEdit}>Edit</button>
                                     <button className="gh-issue-status-btn" onClick={removeIssue}>Delete</button>
@@ -270,7 +272,7 @@ const IssuePage = () => {
                                             {new Date(c.createdAt).toLocaleDateString()}
                                         </span>
                                     </div>
-                                    {user && c.author?._id === user._id && (
+                                    {user && (String(c.author?._id) === String(user._id) || isRepoOwner) && (
                                         <button className="gh-issue-status-btn" onClick={() => removeComment(c._id)}>Delete</button>
                                     )}
                                 </div>
