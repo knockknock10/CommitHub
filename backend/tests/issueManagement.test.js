@@ -76,6 +76,13 @@ describe("issue edit and delete", () => {
         assert.equal((await call("PATCH", issue._id, author, { description: "" })).status, 400);
     });
 
+    it("rejects labels outside the supported set without changing the issue", async () => {
+        assert.equal((await call("PATCH", issue._id, author, { label: "pending" })).status, 400);
+        assert.equal((await call("PATCH", issue._id, author, { label: "" })).status, 400);
+        const saved = await Issue.findById(issue._id);
+        assert.equal(saved.label, "bug");
+    });
+
     it("blocks other users from editing or deleting", async () => {
         assert.equal((await call("PATCH", issue._id, stranger, { title: "x" })).status, 403);
         assert.equal((await call("DELETE", issue._id, stranger)).status, 403);
