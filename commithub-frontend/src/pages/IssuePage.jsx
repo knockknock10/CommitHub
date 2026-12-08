@@ -54,6 +54,8 @@ const IssuePage = () => {
         setIssue(null);
         setComments([]);
         setEditing(false);
+        setSubmitting(false);
+        setStatusBusy(false);
         setError("");
         loadIssue(id, isCurrent);
         loadComments(id, isCurrent);
