@@ -67,11 +67,11 @@ const ReleaseDetails = ({ repository, isOwner, releaseId, onBack }) => {
         } finally {
             setLoading(false);
         }
-    }, [loadRelease]);
+    }, [repository._id, releaseId]);
 
     useEffect(() => {
         loadRelease();
-    }, [repository._id, releaseId]);
+    }, [loadRelease]);
 
     useEffect(() => {
         const loadTags = async () => {
