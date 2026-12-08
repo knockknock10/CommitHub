@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import prisma from "../config/prisma.js";
 import { ensureRepoStorageDir, getRepoRoot } from "../utils/repoStorage.js";
-import { checkoutBranch, createBranch, createCommit, getWorkingTreeChanges, listBranches } from "../utils/repoVersion.js";
+import { checkoutBranch, createBranch, createCommit, createMergeCommit, getBranchCommitId, getCommit, getWorkingTreeChanges, listBranches } from "../utils/repoVersion.js";
 
 /*
  * Gives the demo repositories real files, commits and branches so the code
@@ -143,42 +143,64 @@ const main = async () => {
         branchState = { name: branch.name, commitId: mainHead };
       }
 
-      // A branch that already has its own commit is complete. A branch that
-      // still points at main was created before an interrupted seed and needs
-      // its branch-specific snapshot.
-      if (branchState.commitId && branchState.commitId !== mainHead) {
-        await checkoutBranch(root, "main");
-      } else {
+      // A branch that still points at main was created before an interrupted
+      // seed. Resume it; leave branches with their own commits untouched.
+      const hasBranchCommit = Boolean(branchState.commitId && branchState.commitId !== mainHead);
+      if (!hasBranchCommit) {
         await checkoutBranch(root, branch.name);
         await writeFiles(root, branch.files);
         const branchChanges = await getWorkingTreeChanges(root);
         if (branchChanges.length > 0) {
           await createCommit(root, { message: branch.message, author: authorOf(branch.author) });
         }
-        await checkoutBranch(root, "main");
       }
 
       if (branch.mergeToMain) {
-        const firstPath = Object.keys(branch.files)[0];
-        let alreadyOnMain = false;
-        if (firstPath) {
-          try {
-            await fs.access(path.join(root, ...firstPath.split("/")));
-            alreadyOnMain = true;
-          } catch {
-            alreadyOnMain = false;
+        await checkoutBranch(root, branch.name);
+        const sourceCommitId = await getBranchCommitId(root, branch.name);
+        const targetCommitId = await getBranchCommitId(root, "main");
+        let mergeCommit = null;
+        let current = targetCommitId;
+
+        // Find an existing merge on main so a restarted seed does not create
+        // another merge commit for the same demo pull request.
+        while (current) {
+          const commit = await getCommit(root, current);
+          if (!commit) break;
+          const parents = commit.parents || (commit.parent ? [commit.parent] : []);
+          if (parents.includes(sourceCommitId)) {
+            mergeCommit = commit;
+            break;
           }
+          current = parents[0] || null;
         }
 
-        if (!alreadyOnMain) {
-          await writeFiles(root, branch.files);
-          const mainChanges = await getWorkingTreeChanges(root);
-          if (mainChanges.length > 0) {
-            await createCommit(root, { message: branch.mergeToMain, author: authorOf(branch.author) });
-          }
+        if (!mergeCommit) {
+          mergeCommit = await createMergeCommit(root, {
+            message: branch.mergeToMain,
+            author: authorOf(branch.author),
+            parents: [targetCommitId, sourceCommitId],
+            targetBranch: "main"
+          });
         }
+
+        await prisma.pullRequest.updateMany({
+          where: { repository: repo.id, number: 1 },
+          data: {
+            mergeSourceCommitId: sourceCommitId,
+            mergeCommitId: mergeCommit.id
+          }
+        });
       }
+
+      await checkoutBranch(root, "main");
     }
+
+    const finalBranches = (await listBranches(root)).branches.map((branch) => branch.name);
+    await prisma.repository.update({
+      where: { id: repo.id },
+      data: { branches: finalBranches }
+    });
     seeded += 1;
   }
 
