@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import { createOrganization } from "../api/organizationApi";
 import { getUserProfile, updateUserProfile } from "../api/userApi";
@@ -79,7 +79,7 @@ const Settings = () => {
         text: ""
     });
 
-    const fetchProfile = async () => {
+    const fetchProfile = useCallback(async () => {
         if (!user?._id) return;
         setProfileLoading(true);
         setProfileLoadError("");
@@ -99,11 +99,11 @@ const Settings = () => {
         } finally {
             setProfileLoading(false);
         }
-    };
+    }, [user?._id]);
 
     useEffect(() => {
         fetchProfile();
-    }, [user]);
+    }, [fetchProfile]);
 
     const handleProfileChange = (e) => {
         const { name, value } = e.target;
