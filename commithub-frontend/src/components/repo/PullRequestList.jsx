@@ -54,11 +54,11 @@ const PullRequestList = ({ repository, isOwner, initialNumber }) => {
         } finally {
             setLoading(false);
         }
-    }, [loadPRs]);
+    }, [repository._id]);
 
     useEffect(() => {
         loadPRs();
-    }, [repository._id]);
+    }, [loadPRs]);
 
     const openCount = prs.filter((pr) => pr.status === "open").length;
     const closedCount = prs.filter((pr) => pr.status === "closed").length;
