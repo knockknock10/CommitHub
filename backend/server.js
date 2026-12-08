@@ -94,7 +94,7 @@ const configuredCorsOrigins = new Set(
     (process.env.CORS_ORIGIN || "").split(",").map((origin) => origin.trim()).filter(Boolean)
 );
 const isNetlifyCommitHubOrigin = (origin) =>
-    /^https:\/\/(?:deploy-preview-\\d+--)?commit-hub\\.netlify\\.app$/.test(origin);
+    /^https:\/\/(?:deploy-preview-\d+--)?commit-hub\.netlify\.app$/.test(origin);
 
 const corsOptions = {
     origin: (origin, callback) => {
