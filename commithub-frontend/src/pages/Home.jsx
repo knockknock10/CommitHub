@@ -327,7 +327,7 @@ const Home = () => {
         } finally {
             setFeedLoading(false);
         }
-    }, [loadFeed, loadRepositories, loadIssues, loadPullRequests, loadDiscover]);
+    }, []);
 
     const loadRepositories = useCallback(async () => {
         setReposLoading(true);
@@ -450,7 +450,7 @@ const Home = () => {
         loadIssues();
         loadPullRequests();
         loadDiscover();
-    }, []);
+    }, [loadFeed, loadRepositories, loadIssues, loadPullRequests, loadDiscover]);
 
     return (
         <DashboardLayout>
