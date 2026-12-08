@@ -81,11 +81,11 @@ const ReleaseList = ({ repository, isOwner }) => {
         } finally {
             setLoading(false);
         }
-    }, [repository._id, filter, page, reload]);
+    }, [repository._id, filter, page]);
 
     useEffect(() => {
         loadReleases();
-    }, [loadReleases]);
+    }, [loadReleases, reload]);
 
     useEffect(() => {
         const loadTags = async () => {
