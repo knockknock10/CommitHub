@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import prisma from "../config/prisma.js";
 import { ensureRepoStorageDir, getRepoRoot } from "../utils/repoStorage.js";
-import { checkoutBranch, createBranch, createCommit, listBranches } from "../utils/repoVersion.js";
+import { checkoutBranch, createBranch, createCommit, getWorkingTreeChanges, listBranches } from "../utils/repoVersion.js";
 
 /*
  * Gives the demo repositories real files, commits and branches so the code
@@ -123,21 +123,61 @@ const main = async () => {
 
     const root = getRepoRoot(repo.owner, repo.id);
     await ensureRepoStorageDir(repo.owner, repo.id);
-    const { branches: existing } = await listBranches(root);
-    if (existing.some((branch) => branch.commitId)) continue;
 
-    await writeFiles(root, spec.files);
-    await createCommit(root, { message: "Initial commit", author: authorOf(spec.owner) });
+    let branches = (await listBranches(root)).branches;
+    let mainBranch = branches.find((branch) => branch.name === "main");
+    await checkoutBranch(root, "main");
+
+    if (!mainBranch?.commitId) {
+      await writeFiles(root, spec.files);
+      await createCommit(root, { message: "Initial commit", author: authorOf(spec.owner) });
+    }
 
     for (const branch of spec.branches) {
-      await createBranch(root, branch.name);
+      branches = (await listBranches(root)).branches;
+      const mainHead = branches.find((item) => item.name === "main")?.commitId || null;
+      let branchState = branches.find((item) => item.name === branch.name);
+
+      if (!branchState) {
+        await createBranch(root, branch.name);
+        branchState = { name: branch.name, commitId: mainHead };
+      }
+
+      // A branch that already has its own commit is complete. A branch that
+      // still points at main was created before an interrupted seed and needs
+      // its branch-specific snapshot.
+      if (branchState.commitId && branchState.commitId !== mainHead) {
+        await checkoutBranch(root, "main");
+        continue;
+      }
+
       await checkoutBranch(root, branch.name);
       await writeFiles(root, branch.files);
-      await createCommit(root, { message: branch.message, author: authorOf(branch.author) });
+      const branchChanges = await getWorkingTreeChanges(root);
+      if (branchChanges.length > 0) {
+        await createCommit(root, { message: branch.message, author: authorOf(branch.author) });
+      }
+
       await checkoutBranch(root, "main");
       if (branch.mergeToMain) {
-        await writeFiles(root, branch.files);
-        await createCommit(root, { message: branch.mergeToMain, author: authorOf(branch.author) });
+        const firstPath = Object.keys(branch.files)[0];
+        let alreadyOnMain = false;
+        if (firstPath) {
+          try {
+            await fs.access(path.join(root, ...firstPath.split("/")));
+            alreadyOnMain = true;
+          } catch {
+            alreadyOnMain = false;
+          }
+        }
+
+        if (!alreadyOnMain) {
+          await writeFiles(root, branch.files);
+          const mainChanges = await getWorkingTreeChanges(root);
+          if (mainChanges.length > 0) {
+            await createCommit(root, { message: branch.mergeToMain, author: authorOf(branch.author) });
+          }
+        }
       }
     }
     seeded += 1;
