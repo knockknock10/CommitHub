@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     BranchIcon,
     FolderIcon,
@@ -61,6 +61,8 @@ const RepositoryBrowser = ({ repository }) => {
     const [readme, setReadme] = useState(null);
     const [editor, setEditor] = useState(null);
     const [actionError, setActionError] = useState("");
+    const entriesRequestRef = useRef(0);
+    const fileRequestRef = useRef(0);
 
     const fetchBranchFile = useCallback(
         async (filePath) => {
@@ -74,6 +76,7 @@ const RepositoryBrowser = ({ repository }) => {
 
     const loadEntries = useCallback(
         async (path, targetBranch) => {
+            const requestId = ++entriesRequestRef.current;
             setEntriesLoading(true);
             setEntriesError("");
 
@@ -86,14 +89,16 @@ const RepositoryBrowser = ({ repository }) => {
                               targetBranch,
                               path
                           );
-                setEntries(data.entries || []);
+                if (requestId === entriesRequestRef.current) setEntries(data.entries || []);
             } catch (error) {
-                setEntriesError(
-                    error.response?.data?.message ||
-                        "Failed to load repository contents"
-                );
+                if (requestId === entriesRequestRef.current) {
+                    setEntriesError(
+                        error.response?.data?.message ||
+                            "Failed to load repository contents"
+                    );
+                }
             } finally {
-                setEntriesLoading(false);
+                if (requestId === entriesRequestRef.current) setEntriesLoading(false);
             }
         },
         [repoId, worktreeBranch]
@@ -169,6 +174,7 @@ const RepositoryBrowser = ({ repository }) => {
     }, [currentPath, currentBranch, entries, worktreeBranch, fetchBranchFile]);
 
     const openFile = async (filePath) => {
+        const requestId = ++fileRequestRef.current;
         setActionError("");
         setSelectedFile(filePath);
         setFileData(null);
@@ -178,17 +184,20 @@ const RepositoryBrowser = ({ repository }) => {
 
         try {
             const data = await fetchBranchFile(filePath);
-            setFileData(data);
+            if (requestId === fileRequestRef.current) setFileData(data);
         } catch (error) {
-            setFileError(
-                error.response?.data?.message || "Failed to load file"
-            );
+            if (requestId === fileRequestRef.current) {
+                setFileError(
+                    error.response?.data?.message || "Failed to load file"
+                );
+            }
         } finally {
-            setFileLoading(false);
+            if (requestId === fileRequestRef.current) setFileLoading(false);
         }
     };
 
     const navigateTo = (path) => {
+        fileRequestRef.current += 1;
         setActionError("");
         setSelectedFile(null);
         setFileData(null);
