@@ -4,7 +4,7 @@ import Button from "../ui/Button";
 import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
 import Select from "../ui/Select";
-import { ISSUE_LABELS } from "../../../../shared/issueLabels.js";
+import { ISSUE_LABELS } from "../../constants/issueLabels.js";
 import "../../styles/issue.css";
 
 const CreateIssue = ({
