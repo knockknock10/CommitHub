@@ -216,6 +216,7 @@ const RepositoryBrowser = ({ repository }) => {
     const saveFile = async (path, content) => {
         if (editor.path) {
             await updateRepositoryFile(repoId, editor.path, content, fileData?.hash);
+            loadEntries(currentPath, currentBranch);
             setEditor(null);
             await openFile(editor.path);
         } else {
