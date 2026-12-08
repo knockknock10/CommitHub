@@ -39,11 +39,11 @@ const Collaborators = ({ repository, userRole }) => {
         } finally {
             setLoading(false);
         }
-    }, [loadCollaborators]);
+    }, [repository._id]);
 
     useEffect(() => {
         loadCollaborators();
-    }, [repository._id]);
+    }, [loadCollaborators]);
 
     useRealtimeEvent("COLLABORATOR_ADDED", (event) => {
         if (event.repositoryId === repository._id) {
