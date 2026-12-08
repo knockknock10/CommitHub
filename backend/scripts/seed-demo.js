@@ -2,7 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import prisma from "../config/prisma.js";
 
-const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD || "DevPassword123!";
+const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD;
 
 const userSpecs = [
   { userName: "sanjeevkumar", email: "sanjeev@example.com", name: "Sanjeev Kumar", bio: "Owner account for the Branchline demo workspace." },
@@ -24,6 +24,7 @@ const repoSpecs = [
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
+  if (!DEMO_PASSWORD) throw new Error("DEMO_SEED_PASSWORD is required when demo seeding is enabled.");
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
   console.log("Starting idempotent demo seed against Neon...");
   const result = await prisma.$transaction(async (tx) => {

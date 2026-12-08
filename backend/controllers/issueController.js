@@ -6,6 +6,9 @@ import {
     buildNotificationMessage
 } from "../services/notificationService.js";
 import { createActivity } from "../services/activityService.js";
+import { ISSUE_LABELS } from "../constants/issueLabels.js";
+
+const ISSUE_LABEL_SET = new Set(ISSUE_LABELS);
 
 /* Load an issue by URL param and authorize the acting user against the
    issue's own repository. `writeOperation` mirrors authorizeRepository's
@@ -101,6 +104,10 @@ export const createIssue = async (req, res) => {
             });
         }
 
+        if (label !== undefined && !ISSUE_LABEL_SET.has(label)) {
+            return res.status(400).json({ message: "Invalid issue label" });
+        }
+
         const issue = await Issue.create({
             title: title.trim(),
             description: description.trim(),
@@ -176,7 +183,10 @@ export const getIssueById = async (req, res) => {
         )
             .populate("author", "userName email");
 
-        res.status(200).json(issue);
+        res.status(200).json({
+            ...issue.toObject(),
+            repositoryOwner: result.repository.owner
+        });
     } catch (err) {
         return res.status(500).json({
             message: "Server error"
@@ -231,5 +241,65 @@ export const reopenIssue = async (req, res) => {
         res.status(500).json({
             message: "Server error"
         });
+    }
+};
+
+const canManageIssue = (req, { issue, repository }) =>
+    [issue.author, repository.owner].some(
+        (id) => id && String(id) === String(req.user._id)
+    );
+
+export const updateIssue = async (req, res) => {
+    try {
+        const result = await authorizeIssueRepository(req, res, false);
+        if (!result) return;
+
+        if (!canManageIssue(req, result)) {
+            return res.status(403).json({
+                message: "Only the author or repository owner can edit this issue"
+            });
+        }
+
+        const { title, description, label } = req.body;
+        const text = (value) => typeof value === "string" && value.trim() !== "";
+
+        if (title !== undefined && !text(title)) {
+            return res.status(400).json({ message: "Title is required" });
+        }
+        if (description !== undefined && !text(description)) {
+            return res.status(400).json({ message: "Description is required" });
+        }
+        if (label !== undefined && !ISSUE_LABEL_SET.has(label)) {
+            return res.status(400).json({ message: "Invalid issue label" });
+        }
+
+        if (title !== undefined) result.issue.title = title.trim();
+        if (description !== undefined) result.issue.description = description.trim();
+        if (label !== undefined) result.issue.label = label;
+
+        await result.issue.save();
+
+        res.status(200).json({ message: "Issue updated", issue: result.issue });
+    } catch (err) {
+        res.status(500).json({ message: "Server error" });
+    }
+};
+
+export const deleteIssue = async (req, res) => {
+    try {
+        const result = await authorizeIssueRepository(req, res, false);
+        if (!result) return;
+
+        if (!canManageIssue(req, result)) {
+            return res.status(403).json({
+                message: "Only the author or repository owner can delete this issue"
+            });
+        }
+
+        await result.issue.deleteOne();
+
+        res.status(200).json({ message: "Issue deleted" });
+    } catch (err) {
+        res.status(500).json({ message: "Server error" });
     }
 };

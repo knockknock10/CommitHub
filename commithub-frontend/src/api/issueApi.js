@@ -15,3 +15,10 @@ export const reopenIssue = async (issueId) => {
 export const getIssueById = async (issueId) => {
     try { const r = await api.get(`/issues/${issueId}`); return r.data; } catch (e) { if (e && e.offline) throw new Error("Server unreachable", { cause: e }); throw e; }
 };
+
+export const updateIssue = async (issueId, data) => {
+    try { const r = await api.patch(`/issues/${issueId}`, data); return r.data; } catch (e) { if (e && e.offline) throw new Error("Server unreachable", { cause: e }); throw e; }
+};
+export const deleteIssue = async (issueId) => {
+    try { const r = await api.delete(`/issues/${issueId}`); return r.data; } catch (e) { if (e && e.offline) throw new Error("Server unreachable", { cause: e }); throw e; }
+};

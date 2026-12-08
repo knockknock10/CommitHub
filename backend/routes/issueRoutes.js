@@ -1,6 +1,6 @@
 import express from "express";
 import protect from "../middleware/authmiddleware.js"
-import{createIssue,getRepositoryIssues,getIssueById,closeIssue,reopenIssue} from "../controllers/issueController.js"
+import{createIssue,getRepositoryIssues,getIssueById,closeIssue,reopenIssue,updateIssue,deleteIssue} from "../controllers/issueController.js"
 
 const router = express.Router();
 
@@ -10,6 +10,8 @@ router.route("/repository/:id")
 
 router.route("/:id")
 .get(protect,getIssueById)
+.patch(protect,updateIssue)
+.delete(protect,deleteIssue)
 
 router.route("/:id/close")
 .patch(protect,closeIssue)

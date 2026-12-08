@@ -280,6 +280,24 @@
     margin: 0;
 }
 
+.gh-issue-title-input {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-strong);
+    font: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: inherit;
+    outline-offset: 4px;
+}
+
+
 .gh-issue-header-actions {
     display: flex;
     gap: 8px;

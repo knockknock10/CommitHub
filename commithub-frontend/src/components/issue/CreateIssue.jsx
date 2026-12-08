@@ -4,6 +4,7 @@ import Button from "../ui/Button";
 import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
 import Select from "../ui/Select";
+import { ISSUE_LABELS } from "../../constants/issueLabels.js";
 import "../../styles/issue.css";
 
 const CreateIssue = ({
@@ -95,12 +96,10 @@ const CreateIssue = ({
                             e.target.value
                         )
                     }
-                    options={[
-                        { value: "bug", label: "Bug" },
-                        { value: "enhancement", label: "Enhancement" },
-                        { value: "documentation", label: "Documentation" },
-                        { value: "question", label: "Question" },
-                    ]}
+                    options={ISSUE_LABELS.map((value) => ({
+                        value,
+                        label: value[0].toUpperCase() + value.slice(1)
+                    }))}
                 />
 
                 {error && (

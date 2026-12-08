@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { getComments, deleteComment } from "../../api/commentApi";
 
 import CommentCard from "./CommentCard";
@@ -11,7 +11,7 @@ const CommentList = ({ issueId }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const loadComments = async () => {
+    const loadComments = useCallback(async () => {
         setLoading(true);
         setError("");
         try {
@@ -22,13 +22,13 @@ const CommentList = ({ issueId }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [issueId]);
 
     useEffect(() => {
 
         loadComments();
 
-    }, [issueId, reload]);
+    }, [issueId, reload, loadComments]);
 
     const handleDelete = async (commentId) => {
         try {

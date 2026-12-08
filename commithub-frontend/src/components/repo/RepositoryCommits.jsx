@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
     createRepositoryCommit,
     fetchRepositoryChanges,
@@ -35,7 +35,7 @@ const RepositoryCommits = ({ repository, isOwner }) => {
     const [detailError, setDetailError] = useState("");
     const [loadError, setLoadError] = useState("");
 
-    const loadCommits = async () => {
+    const loadCommits = useCallback(async () => {
         setLoading(true);
         setLoadError("");
         try {
@@ -46,11 +46,11 @@ const RepositoryCommits = ({ repository, isOwner }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [repository._id]);
 
     useEffect(() => {
         loadCommits();
-    }, [repository._id, reload]);
+    }, [repository._id, reload, loadCommits]);
 
     useEffect(() => {
         const loadChanges = async () => {

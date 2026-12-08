@@ -20,6 +20,7 @@ import organizationRoutes from "./routes/organizationRoutes.js";
 import teamRoutes from "./routes/teamRoutes.js";
 import orgRepoRoutes from "./routes/orgRepoRoutes.js";
 import { setupRealtime } from "./realtime/server.js";
+import { isAllowedCorsOrigin } from "./utils/corsPolicy.js";
 
 dotenv.config();
 
@@ -90,10 +91,14 @@ const rateLimiter = (req, res, next) => {
 app.use(express.json({ limit: "4mb" }));
 
 /* CORS - restrict to configured origins in production */
+const configuredCorsOrigins = new Set(
+    (process.env.CORS_ORIGIN || "").split(",").map((origin) => origin.trim()).filter(Boolean)
+);
 const corsOptions = {
-    origin: process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(",").map(o => o.trim())
-        : !config.isProduction, // Open in development; closed in production until CORS_ORIGIN is set
+    origin: (origin, callback) => callback(null, isAllowedCorsOrigin(origin, {
+        configuredOrigins: [...configuredCorsOrigins],
+        isProduction: config.isProduction
+    })),
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]

@@ -38,7 +38,7 @@ const HomeGate = () => {
 const App = () => {
     return (
         <ErrorBoundary>
-            <BrowserRouter basename="/CommitHub">
+            <BrowserRouter basename={import.meta.env.BASE_URL === "/" ? undefined : import.meta.env.BASE_URL.replace(/\/$/, "")}>
                 <Suspense
                     fallback={
                         <div className="shared-loading">

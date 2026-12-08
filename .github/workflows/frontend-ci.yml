@@ -42,6 +42,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const audit=require("./npm-audit.json"); for (const [name, item] of Object.entries(audit.vulnerabilities || {})) { console.log(JSON.stringify({name,severity:item.severity,range:item.range,via:item.via,fixAvailable:item.fixAvailable})); } console.log("Audit summary:", JSON.stringify(audit.metadata?.vulnerabilities || {}));'
+
       - name: Lint
         run: npm run lint
 
