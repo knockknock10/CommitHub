@@ -920,7 +920,7 @@ export function createModelAdapter(modelName, fields) {
                     const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                         Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
                     let after;
-                    if (!incrementFields.length && !hasOtherChanges) {
+                    if (!incrementFields.length && !Object.keys(changes.addToSet).length && !Object.keys(changes.push).length && !Object.keys(changes.pull).length && !changes.unset.length) {
                         // A read followed by update({ where: { id } }) is not a
                         // compare-and-set: two requests can both read the same
                         // state and both overwrite it. Keep the original filter
