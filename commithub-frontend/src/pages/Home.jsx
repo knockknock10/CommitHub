@@ -290,6 +290,7 @@ const FeedRow = ({ activity }) => {
 const Home = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
+    const userName = user?.userName;
 
     const [activities, setActivities] = useState([]);
     const [feedLoading, setFeedLoading] = useState(true);
@@ -350,7 +351,7 @@ const Home = () => {
         setIssuesError("");
         try {
             const repos = await loadTrackedRepositories({
-                userName: user?.userName
+                userName
             });
             const arrays = await Promise.all(
                 repos.map(async (repository) => {
@@ -382,14 +383,14 @@ const Home = () => {
         } finally {
             setIssuesLoading(false);
         }
-    }, [user?.userName]);
+    }, [userName]);
 
     const loadPullRequests = useCallback(async () => {
         setPrsLoading(true);
         setPrsError("");
         try {
             const repos = await loadTrackedRepositories({
-                userName: user?.userName
+                userName
             });
             const arrays = await Promise.all(
                 repos.map(async (repository) => {
