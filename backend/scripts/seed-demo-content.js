@@ -185,7 +185,12 @@ const main = async () => {
         }
 
         await prisma.pullRequest.updateMany({
-          where: { repository: repo.id, number: 1 },
+          where: {
+            repository: repo.id,
+            number: 1,
+            sourceBranch: branch.name,
+            targetBranch: "main"
+          },
           data: {
             mergeSourceCommitId: sourceCommitId,
             mergeCommitId: mergeCommit.id
