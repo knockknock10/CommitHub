@@ -10,7 +10,9 @@ import {
     closePullRequest,
     reopenPullRequest,
     mergePullRequest,
-    addPullRequestComment
+    addPullRequestComment,
+    fetchPullRequestReviews,
+    submitPullRequestReview
 } from "../../api/repositoryApi";
 import "../../styles/pullRequestComponents.css";
 
@@ -23,6 +25,29 @@ const PullRequestDetails = ({ repository, isOwner }) => {
     const [busy, setBusy] = useState(false);
     const [posting, setPosting] = useState(false);
     const [actionError, setActionError] = useState("");
+    const [reviews, setReviews] = useState([]);
+    const [reviewState, setReviewState] = useState("approved");
+    const [reviewText, setReviewText] = useState("");
+
+    const loadReviews = async () => {
+        try {
+            const data = await fetchPullRequestReviews(repository._id, number);
+            setReviews(Array.isArray(data) ? data : data.reviews || []);
+        } catch {
+            setReviews([]);
+        }
+    };
+
+    const handleReview = async () => {
+        setActionError("");
+        try {
+            await submitPullRequestReview(repository._id, number, { state: reviewState, comment: reviewText });
+            setReviewText("");
+            await loadReviews();
+        } catch (err) {
+            setActionError(err.response?.data?.message || "Failed to submit review.");
+        }
+    };
 
     const loadPR = async () => {
         setLoading(true);
@@ -39,6 +64,7 @@ const PullRequestDetails = ({ repository, isOwner }) => {
 
     useEffect(() => {
         loadPR();
+        loadReviews();
     }, [repository._id, number]);
 
     const handleStatusToggle = async () => {
@@ -184,7 +210,26 @@ const PullRequestDetails = ({ repository, isOwner }) => {
                 <aside className="gh-pr-sidebar">
                     <div className="gh-pr-sidebar-section">
                         <span className="gh-sidebar-label">Reviewers</span>
-                        <div className="gh-sidebar-content"><span className="gh-sidebar-empty">None</span></div>
+                        <div className="gh-sidebar-content">
+                            {reviews.length === 0 && <span className="gh-sidebar-empty">None</span>}
+                            {reviews.map((r) => (
+                                <div key={r._id || r.id}>
+                                    {r.reviewer?.userName || r.author?.userName || "Reviewer"}: {String(r.state).replace("_", " ")}
+                                    {r.comment ? ` – ${r.comment}` : ""}
+                                </div>
+                            ))}
+                        </div>
+                        {isOpen && (
+                            <div className="gh-sidebar-content">
+                                <select className="gh-comment-textarea" aria-label="Review type" value={reviewState} onChange={(e) => setReviewState(e.target.value)}>
+                                    <option value="approved">Approve</option>
+                                    <option value="changes_requested">Request changes</option>
+                                    <option value="commented">Comment</option>
+                                </select>
+                                <textarea className="gh-comment-textarea" aria-label="Review comment" placeholder="Review comment (optional)" value={reviewText} onChange={(e) => setReviewText(e.target.value)} />
+                                <button className="gh-comment-submit" onClick={handleReview}>Submit review</button>
+                            </div>
+                        )}
                     </div>
                     <div className="gh-pr-sidebar-section">
                         <span className="gh-sidebar-label">Assignees</span>

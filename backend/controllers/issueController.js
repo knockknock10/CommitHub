@@ -233,3 +233,60 @@ export const reopenIssue = async (req, res) => {
         });
     }
 };
+
+const canManageIssue = (req, { issue, repository }) =>
+    [issue.author, repository.owner].some(
+        (id) => id && String(id) === String(req.user._id)
+    );
+
+export const updateIssue = async (req, res) => {
+    try {
+        const result = await authorizeIssueRepository(req, res, false);
+        if (!result) return;
+
+        if (!canManageIssue(req, result)) {
+            return res.status(403).json({
+                message: "Only the author or repository owner can edit this issue"
+            });
+        }
+
+        const { title, description, label } = req.body;
+        const text = (value) => typeof value === "string" && value.trim() !== "";
+
+        if (title !== undefined && !text(title)) {
+            return res.status(400).json({ message: "Title is required" });
+        }
+        if (description !== undefined && !text(description)) {
+            return res.status(400).json({ message: "Description is required" });
+        }
+
+        if (title !== undefined) result.issue.title = title.trim();
+        if (description !== undefined) result.issue.description = description.trim();
+        if (label !== undefined) result.issue.label = label || null;
+
+        await result.issue.save();
+
+        res.status(200).json({ message: "Issue updated", issue: result.issue });
+    } catch (err) {
+        res.status(500).json({ message: "Server error" });
+    }
+};
+
+export const deleteIssue = async (req, res) => {
+    try {
+        const result = await authorizeIssueRepository(req, res, false);
+        if (!result) return;
+
+        if (!canManageIssue(req, result)) {
+            return res.status(403).json({
+                message: "Only the author or repository owner can delete this issue"
+            });
+        }
+
+        await result.issue.deleteOne();
+
+        res.status(200).json({ message: "Issue deleted" });
+    } catch (err) {
+        res.status(500).json({ message: "Server error" });
+    }
+};

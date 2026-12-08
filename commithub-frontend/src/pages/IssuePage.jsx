@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import {
     UserIcon,
     CloseIcon,
     CheckIcon
 } from "../components/ui/icons";
-import { getIssueById, closeIssue, reopenIssue } from "../api/issueApi";
-import { getComments, createComment } from "../api/commentApi";
+import { getIssueById, closeIssue, reopenIssue, updateIssue, deleteIssue } from "../api/issueApi";
+import { getComments, createComment, deleteComment } from "../api/commentApi";
+import { useAuth } from "../context/AuthContext";
 import "../styles/issuePage.css";
 
 const IssuePage = () => {
     const { id } = useParams();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState({ title: "", description: "" });
     const [issue, setIssue] = useState(null);
     const [comments, setComments] = useState([]);
     const [comment, setComment] = useState("");
@@ -84,6 +89,42 @@ const IssuePage = () => {
         }
     };
 
+    const startEdit = () => {
+        setDraft({ title: issue.title, description: issue.description });
+        setEditing(true);
+    };
+
+    const saveEdit = async () => {
+        setError("");
+        try {
+            await updateIssue(issue._id, draft);
+            setEditing(false);
+            await loadIssue(issue._id);
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to update issue.");
+        }
+    };
+
+    const removeIssue = async () => {
+        if (!window.confirm("Delete this issue and its comments?")) return;
+        try {
+            await deleteIssue(issue._id);
+            navigate("/issues");
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to delete issue.");
+        }
+    };
+
+    const removeComment = async (commentId) => {
+        if (!window.confirm("Delete this comment?")) return;
+        try {
+            await deleteComment(commentId);
+            await loadComments(issue._id);
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to delete comment.");
+        }
+    };
+
     if (loading) {
         return (
             <DashboardLayout>
@@ -122,14 +163,30 @@ const IssuePage = () => {
     }
 
     const isOpen = issue.status === "open";
+    const isAuthor = user && issue.author?._id === user._id;
 
     return (
         <DashboardLayout>
             <div className="gh-issue-page">
                 <div className="gh-issue-header">
                     <div className="gh-issue-title-row">
-                        <h1 className="gh-issue-title">{issue.title}</h1>
+                        {editing ? (
+                            <input
+                                className="gh-comment-textarea"
+                                aria-label="Issue title"
+                                value={draft.title}
+                                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                            />
+                        ) : (
+                            <h1 className="gh-issue-title">{issue.title}</h1>
+                        )}
                         <div className="gh-issue-header-actions">
+                            {isAuthor && !editing && (
+                                <>
+                                    <button className="gh-issue-status-btn" onClick={startEdit}>Edit</button>
+                                    <button className="gh-issue-status-btn" onClick={removeIssue}>Delete</button>
+                                </>
+                            )}
                             <button
                                 className={`gh-issue-status-btn ${isOpen ? "open" : "closed"}`}
                                 onClick={handleStatusToggle}
@@ -155,6 +212,8 @@ const IssuePage = () => {
                     </div>
                 </div>
 
+                {error && <p role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+
                 <div className="gh-issue-main">
                     <div className="gh-issue-conversation">
                         <div className="gh-comment-list">
@@ -173,7 +232,22 @@ const IssuePage = () => {
                                     </div>
                                 </div>
                                 <div className="gh-comment-body">
-                                    <p>{issue.description}</p>
+                                    {editing ? (
+                                        <>
+                                            <textarea
+                                                className="gh-comment-textarea"
+                                                aria-label="Issue description"
+                                                value={draft.description}
+                                                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                                            />
+                                            <div className="gh-comment-box-footer">
+                                                <button className="gh-issue-status-btn" onClick={() => setEditing(false)}>Cancel</button>
+                                                <button className="gh-comment-submit" onClick={saveEdit} disabled={!draft.title.trim() || !draft.description.trim()}>Save</button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <p>{issue.description}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -196,6 +270,9 @@ const IssuePage = () => {
                                             {new Date(c.createdAt).toLocaleDateString()}
                                         </span>
                                     </div>
+                                    {user && c.author?._id === user._id && (
+                                        <button className="gh-issue-status-btn" onClick={() => removeComment(c._id)}>Delete</button>
+                                    )}
                                 </div>
                                         <div className="gh-comment-body">
                                             <p>{c.content}</p>
