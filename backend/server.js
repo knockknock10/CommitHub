@@ -20,6 +20,7 @@ import organizationRoutes from "./routes/organizationRoutes.js";
 import teamRoutes from "./routes/teamRoutes.js";
 import orgRepoRoutes from "./routes/orgRepoRoutes.js";
 import { setupRealtime } from "./realtime/server.js";
+import { isAllowedCorsOrigin } from "./utils/corsPolicy.js";
 
 dotenv.config();
 
@@ -93,16 +94,11 @@ app.use(express.json({ limit: "4mb" }));
 const configuredCorsOrigins = new Set(
     (process.env.CORS_ORIGIN || "").split(",").map((origin) => origin.trim()).filter(Boolean)
 );
-const isNetlifyCommitHubOrigin = (origin) =>
-    /^https:\/\/(?:deploy-preview-\d+--)?commit-hub\.netlify\.app$/.test(origin);
-
 const corsOptions = {
-    origin: (origin, callback) => {
-        if (!origin || !config.isProduction || configuredCorsOrigins.has(origin) || isNetlifyCommitHubOrigin(origin)) {
-            return callback(null, true);
-        }
-        return callback(null, false);
-    },
+    origin: (origin, callback) => callback(null, isAllowedCorsOrigin(origin, {
+        configuredOrigins: [...configuredCorsOrigins],
+        isProduction: config.isProduction
+    })),
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
