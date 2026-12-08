@@ -383,7 +383,7 @@ const Home = () => {
         } finally {
             setIssuesLoading(false);
         }
-    }, [user]);
+    }, [userName]);
 
     const loadPullRequests = useCallback(async () => {
         setPrsLoading(true);
@@ -425,7 +425,7 @@ const Home = () => {
         } finally {
             setPrsLoading(false);
         }
-    }, [user?.userName]);
+    }, [userName]);
 
     const loadDiscover = useCallback(async () => {
         setDiscoverLoading(true);
