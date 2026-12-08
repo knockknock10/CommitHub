@@ -383,7 +383,7 @@ const Home = () => {
         } finally {
             setIssuesLoading(false);
         }
-    }, [userName]);
+    }, [user]);
 
     const loadPullRequests = useCallback(async () => {
         setPrsLoading(true);
