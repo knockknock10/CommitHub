@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import StateBlock from "../components/ui/StateBlock";
@@ -40,7 +40,7 @@ const OrganizationPage = () => {
     const [inviteSuccess, setInviteSuccess] = useState("");
     const [removingId, setRemovingId] = useState(null);
 
-    const loadOrganization = async () => {
+    const loadOrganization = useCallback(async () => {
         setLoading(true);
         setError("");
         try {
@@ -57,7 +57,7 @@ const OrganizationPage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [loadOrganization]);
 
     useEffect(() => {
         loadOrganization();
