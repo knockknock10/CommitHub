@@ -7,6 +7,11 @@ import {
 } from "../services/notificationService.js";
 import { createActivity } from "../services/activityService.js";
 
+const ISSUE_LABELS = new Set([
+    "bug", "documentation", "duplicate", "enhancement",
+    "good first issue", "help wanted", "question"
+]);
+
 /* Load an issue by URL param and authorize the acting user against the
    issue's own repository. `writeOperation` mirrors authorizeRepository's
    semantics (true = require write/PUSH access). Writes the 403/404/500
@@ -101,6 +106,10 @@ export const createIssue = async (req, res) => {
             });
         }
 
+        if (label !== undefined && !ISSUE_LABELS.has(label)) {
+            return res.status(400).json({ message: "Invalid issue label" });
+        }
+
         const issue = await Issue.create({
             title: title.trim(),
             description: description.trim(),
@@ -176,7 +185,10 @@ export const getIssueById = async (req, res) => {
         )
             .populate("author", "userName email");
 
-        res.status(200).json(issue);
+        res.status(200).json({
+            ...issue.toObject(),
+            repositoryOwner: result.repository.owner
+        });
     } catch (err) {
         return res.status(500).json({
             message: "Server error"
@@ -259,10 +271,13 @@ export const updateIssue = async (req, res) => {
         if (description !== undefined && !text(description)) {
             return res.status(400).json({ message: "Description is required" });
         }
+        if (label !== undefined && !ISSUE_LABELS.has(label)) {
+            return res.status(400).json({ message: "Invalid issue label" });
+        }
 
         if (title !== undefined) result.issue.title = title.trim();
         if (description !== undefined) result.issue.description = description.trim();
-        if (label !== undefined) result.issue.label = label || null;
+        if (label !== undefined) result.issue.label = label;
 
         await result.issue.save();
 
