@@ -920,7 +920,28 @@ export function createModelAdapter(modelName, fields) {
                     const hasOtherChanges = Object.keys(changes.set).length || Object.keys(changes.addToSet).length ||
                         Object.keys(changes.push).length || Object.keys(changes.pull).length || changes.unset.length;
                     let after;
-                    if (incrementFields.length && !hasOtherChanges) {
+                    if (!incrementFields.length && !hasOtherChanges) {
+                        // A read followed by update({ where: { id } }) is not a
+                        // compare-and-set: two requests can both read the same
+                        // state and both overwrite it. Keep the original filter
+                        // in the UPDATE predicate so conditional transitions
+                        // (for example open -> merged) are atomic in PostgreSQL.
+                        const result = await delegate().updateMany({
+                            where: {
+                                ...convertWhere(targetFilter, modelName),
+                                id: current._id
+                            },
+                            data: {
+                                ...changes.set,
+                                updatedAt: new Date()
+                            }
+                        });
+                        if (result.count === 0) return null;
+                        const updated = await delegate().findUnique({
+                            where: { id: current._id }
+                        });
+                        after = this.hydrate(plainRecord(updated));
+                    } else if (incrementFields.length && !hasOtherChanges) {
                         const data = Object.fromEntries(incrementFields.map(([key, amount]) => [mapKey(key), { increment: Number(amount) }]));
                         data.updatedAt = new Date();
                         const updated = await delegate().update({ where: { id: current._id }, data });
