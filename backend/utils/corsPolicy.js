@@ -4,6 +4,9 @@ export const isAllowedCorsOrigin = (origin, {
     configuredOrigins = [],
     isProduction = true
 } = {}) => {
-    if (!origin || !isProduction || configuredOrigins.includes(origin)) return true;
-    return NETLIFY_COMMIT_HUB_ORIGIN.test(origin);
+    if (!origin) return true;
+    if (configuredOrigins.length > 0) {
+        return configuredOrigins.includes(origin) || (isProduction && NETLIFY_COMMIT_HUB_ORIGIN.test(origin));
+    }
+    return !isProduction || NETLIFY_COMMIT_HUB_ORIGIN.test(origin);
 };
