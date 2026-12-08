@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { spawnSync } from 'node:child_process';
 
 if (process.env.POSTGRES_CUTOVER_ENABLED !== 'true') {
