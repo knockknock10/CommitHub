@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/dashboard/DashboardLayout";
 import {
@@ -25,32 +25,39 @@ const IssuePage = () => {
     const [submitting, setSubmitting] = useState(false);
     const [statusBusy, setStatusBusy] = useState(false);
 
-    const loadIssue = async (issueId) => {
+    const loadIssue = useCallback(async (issueId, isCurrent = () => true) => {
         setLoading(true);
         setError("");
         try {
             const data = await getIssueById(issueId);
-            setIssue(data);
+            if (isCurrent()) setIssue(data);
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to load issue.");
+            if (isCurrent()) setError(err.response?.data?.message || "Failed to load issue.");
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
-    };
+    }, []);
 
-    const loadComments = async (issueId) => {
+    const loadComments = useCallback(async (issueId, isCurrent = () => true) => {
         try {
             const data = await getComments(issueId);
-            setComments(data || []);
+            if (isCurrent()) setComments(data || []);
         } catch {
-            setComments([]);
+            if (isCurrent()) setComments([]);
         }
-    };
+    }, []);
 
     useEffect(() => {
-        loadIssue(id);
-        loadComments(id);
-    }, [id]);
+        let current = true;
+        setIssue(null);
+        setComments([]);
+        setEditing(false);
+        loadIssue(id, () => current);
+        loadComments(id, () => current);
+        return () => {
+            current = false;
+        };
+    }, [id, loadIssue, loadComments]);
 
     const handleCommentSubmit = async () => {
         if (!comment.trim()) return;
