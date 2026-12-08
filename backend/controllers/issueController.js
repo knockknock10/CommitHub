@@ -6,13 +6,9 @@ import {
     buildNotificationMessage
 } from "../services/notificationService.js";
 import { createActivity } from "../services/activityService.js";
+import { ISSUE_LABELS } from "../../shared/issueLabels.js";
 
-const ISSUE_LABELS = new Set([
-    "bug",
-    "enhancement",
-    "documentation",
-    "question"
-]);
+const ISSUE_LABEL_SET = new Set(ISSUE_LABELS);
 
 /* Load an issue by URL param and authorize the acting user against the
    issue's own repository. `writeOperation` mirrors authorizeRepository's
@@ -108,7 +104,7 @@ export const createIssue = async (req, res) => {
             });
         }
 
-        if (label !== undefined && !ISSUE_LABELS.has(label)) {
+        if (label !== undefined && !ISSUE_LABEL_SET.has(label)) {
             return res.status(400).json({ message: "Invalid issue label" });
         }
 
@@ -273,7 +269,7 @@ export const updateIssue = async (req, res) => {
         if (description !== undefined && !text(description)) {
             return res.status(400).json({ message: "Description is required" });
         }
-        if (label !== undefined && !ISSUE_LABELS.has(label)) {
+        if (label !== undefined && !ISSUE_LABEL_SET.has(label)) {
             return res.status(400).json({ message: "Invalid issue label" });
         }
 
