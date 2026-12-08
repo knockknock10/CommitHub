@@ -281,7 +281,8 @@
 }
 
 .gh-issue-title-input {
-    min-width: min(100%, 420px);
+    min-width: 0;
+    flex: 1 1 auto;
     max-width: 100%;
     padding: 0;
     border: 0;
