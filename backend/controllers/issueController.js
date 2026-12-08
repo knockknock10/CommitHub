@@ -8,8 +8,10 @@ import {
 import { createActivity } from "../services/activityService.js";
 
 const ISSUE_LABELS = new Set([
-    "bug", "documentation", "duplicate", "enhancement",
-    "good first issue", "help wanted", "question"
+    "bug",
+    "enhancement",
+    "documentation",
+    "question"
 ]);
 
 /* Load an issue by URL param and authorize the acting user against the
