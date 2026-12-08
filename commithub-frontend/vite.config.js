@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite'
+
+const base = process.env.VITE_BASE_PATH || "/CommitHub/"
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 
@@ -8,5 +10,5 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
-  base: "/CommitHub/"
+  base
 })
