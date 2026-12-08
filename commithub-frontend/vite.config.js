@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 
 const base = process.env.VITE_BASE_PATH || "/CommitHub/"
