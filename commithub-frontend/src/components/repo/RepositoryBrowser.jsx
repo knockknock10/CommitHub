@@ -169,6 +169,7 @@ const RepositoryBrowser = ({ repository }) => {
     }, [currentPath, currentBranch, entries, worktreeBranch, fetchBranchFile]);
 
     const openFile = async (filePath) => {
+        setActionError("");
         setSelectedFile(filePath);
         setFileData(null);
         setFileError("");
@@ -188,6 +189,7 @@ const RepositoryBrowser = ({ repository }) => {
     };
 
     const navigateTo = (path) => {
+        setActionError("");
         setSelectedFile(null);
         setFileData(null);
         setFileError("");
@@ -211,7 +213,10 @@ const RepositoryBrowser = ({ repository }) => {
         }
     };
 
-    const canEdit = currentBranch === worktreeBranch;
+    const canEdit = currentBranch === worktreeBranch && (
+        repository.isOwner ||
+        ["owner", "admin", "maintainer", "developer"].includes(repository.userRole)
+    );
 
     const saveFile = async (path, content) => {
         if (editor.path) {
@@ -292,14 +297,14 @@ const RepositoryBrowser = ({ repository }) => {
                             </button>
                         )}
                         {canEdit && fileData && !fileData.binary && !fileData.tooLarge && (
-                            <>
-                                <Button size="small" variant="secondary" onClick={() => setEditor({ path: selectedFile, content: fileData.content || "" })}>
-                                    Edit
-                                </Button>
-                                <Button size="small" variant="danger" onClick={removeFile}>
-                                    Delete
-                                </Button>
-                            </>
+                            <Button size="small" variant="secondary" onClick={() => setEditor({ path: selectedFile, content: fileData.content || "" })}>
+                                Edit
+                            </Button>
+                        )}
+                        {canEdit && fileData && (
+                            <Button size="small" variant="danger" onClick={removeFile}>
+                                Delete
+                            </Button>
                         )}
                     </div>
                     {actionError && <p role="alert" style={{ color: "var(--danger)" }}>{actionError}</p>}
