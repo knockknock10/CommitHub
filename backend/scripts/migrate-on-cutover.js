@@ -17,8 +17,11 @@ if (result.error) {
 if (result.status !== 0) process.exit(result.status ?? 1);
 
 if (process.env.DEMO_SEED_ENABLED === 'true') {
-    // Repository files live on local disk, so the content seed runs on every start.
-    for (const script of ['scripts/seed-demo.js', 'scripts/seed-demo-content.js']) {
+    if (!process.env.DEMO_SEED_PASSWORD) {
+        console.warn('DEMO_SEED_ENABLED is true but DEMO_SEED_PASSWORD is missing; skipping optional demo seeding.');
+    } else {
+        // Repository files live on local disk, so the content seed runs on every start.
+        for (const script of ['scripts/seed-demo.js', 'scripts/seed-demo-content.js']) {
         const seed = spawnSync(process.execPath, [script], { stdio: 'inherit', env: process.env });
         if (seed.error) {
             console.error(`Unable to start ${script}:`, seed.error.message);
