@@ -148,17 +148,16 @@ const main = async () => {
       // its branch-specific snapshot.
       if (branchState.commitId && branchState.commitId !== mainHead) {
         await checkoutBranch(root, "main");
-        continue;
+      } else {
+        await checkoutBranch(root, branch.name);
+        await writeFiles(root, branch.files);
+        const branchChanges = await getWorkingTreeChanges(root);
+        if (branchChanges.length > 0) {
+          await createCommit(root, { message: branch.message, author: authorOf(branch.author) });
+        }
+        await checkoutBranch(root, "main");
       }
 
-      await checkoutBranch(root, branch.name);
-      await writeFiles(root, branch.files);
-      const branchChanges = await getWorkingTreeChanges(root);
-      if (branchChanges.length > 0) {
-        await createCommit(root, { message: branch.message, author: authorOf(branch.author) });
-      }
-
-      await checkoutBranch(root, "main");
       if (branch.mergeToMain) {
         const firstPath = Object.keys(branch.files)[0];
         let alreadyOnMain = false;
