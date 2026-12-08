@@ -100,7 +100,7 @@ const Settings = () => {
         } finally {
             setProfileLoading(false);
         }
-    }, [user]);
+    }, [userId]);
 
     useEffect(() => {
         fetchProfile();
