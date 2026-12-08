@@ -10,22 +10,6 @@ const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_-]{3,34}$/;
 const MIN_PASSWORD = 8;
 
-const DEMO_EMAIL = "sanjeev@example.com";
-const DEMO_PASSWORD = "DevPassword123!";
-
-const CopyIcon = () => (
-    <svg viewBox="0 0 16 16" fill="none" width="14" height="14" aria-hidden="true">
-        <rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M5 11H3.5A1.5 1.5 0 012 9.5v-7A1.5 1.5 0 013.5 1h7A1.5 1.5 0 0112 2.5V5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-);
-
-const CheckIcon = () => (
-    <svg viewBox="0 0 16 16" fill="none" width="14" height="14" aria-hidden="true">
-        <path d="M3 8.5l3.5 3.5L13 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-);
-
 const EyeIcon = ({ off }) => (
     <svg viewBox="0 0 20 20" fill="none" width="16" height="16" aria-hidden="true">
         {off ? (
@@ -82,76 +66,6 @@ const toErrorMessage = (err) => {
         return "Network error — please check your connection and try again.";
     }
     return "Something went wrong. Please try again.";
-};
-
-const DemoCredentials = ({ email, password, onUse }) => {
-    const [copied, setCopied] = useState("");
-
-    const copy = async (value, label) => {
-        try {
-            await navigator.clipboard.writeText(value);
-        } catch {
-            try {
-                const ta = document.createElement("textarea");
-                ta.value = value;
-                ta.style.position = "fixed";
-                ta.style.opacity = "0";
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand("copy");
-                document.body.removeChild(ta);
-            } catch {
-                return;
-            }
-        }
-        setCopied(label);
-        window.setTimeout(() => setCopied(""), 2000);
-    };
-
-    return (
-        <div className="ch-auth-demo">
-            <div className="ch-auth-demo-head">
-                <span className="ch-auth-demo-title">Demo account</span>
-                <button
-                    type="button"
-                    className="ch-auth-demo-fill"
-                    onClick={onUse}
-                >
-                    Use demo credentials
-                </button>
-            </div>
-            <div className="ch-auth-demo-grid">
-                <div className="ch-auth-demo-item">
-                    <span className="ch-auth-demo-label">Email</span>
-                    <div className="ch-auth-demo-value">
-                        <code>{email}</code>
-                        <button
-                            type="button"
-                            className="ch-auth-demo-copy"
-                            onClick={() => copy(email, "email")}
-                            aria-label="Copy demo email"
-                        >
-                            {copied === "email" ? <CheckIcon /> : <CopyIcon />}
-                        </button>
-                    </div>
-                </div>
-                <div className="ch-auth-demo-item">
-                    <span className="ch-auth-demo-label">Password</span>
-                    <div className="ch-auth-demo-value">
-                        <code>{password}</code>
-                        <button
-                            type="button"
-                            className="ch-auth-demo-copy"
-                            onClick={() => copy(password, "password")}
-                            aria-label="Copy demo password"
-                        >
-                            {copied === "password" ? <CheckIcon /> : <CopyIcon />}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
 };
 
 const AuthPage = () => {
@@ -467,17 +381,7 @@ const AuthPage = () => {
                         )}
                     </p>
 
-                    {!isSignup && (
-                        <DemoCredentials
-                            email={DEMO_EMAIL}
-                            password={DEMO_PASSWORD}
-                            onUse={() => {
-                                setForm((f) => ({ ...f, email: DEMO_EMAIL, password: DEMO_PASSWORD }));
-                                setErrors({});
-                                setServerError("");
-                            }}
-                        />
-                    )}
+
                 </main>
               </div>
             </div>
