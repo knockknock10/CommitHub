@@ -46,6 +46,7 @@ const THEME_OPTIONS = [
 
 const Settings = () => {
     const { user } = useAuth();
+    const userId = user?._id;
     const { theme, setTheme } = useTheme();
     const [activeTab, setActiveTab] = useState("profile");
     const [profileData, setProfileData] = useState({
@@ -80,12 +81,12 @@ const Settings = () => {
     });
 
     const fetchProfile = useCallback(async () => {
-        if (!user?._id) return;
+        if (!userId) return;
         setProfileLoading(true);
         setProfileLoadError("");
         setProfileMessage({ type: "", text: "" });
         try {
-            const data = await getUserProfile(user._id);
+            const data = await getUserProfile(userId);
             setProfileData({
                 userName: data.userName || "",
                 email: data.email || "",
@@ -99,7 +100,7 @@ const Settings = () => {
         } finally {
             setProfileLoading(false);
         }
-    }, [user?._id]);
+    }, [userId]);
 
     useEffect(() => {
         fetchProfile();
