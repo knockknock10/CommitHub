@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getCollaborators, addCollaborator, updateCollaborator, removeCollaborator } from "../../api/collaboratorApi";
 import { globalSearch } from "../../api/searchApi";
 import { useRealtimeEvent } from "../../hooks/useRealtimeEvent";
@@ -28,7 +28,7 @@ const Collaborators = ({ repository, userRole }) => {
 
     const canManage = userRole === "owner" || userRole === "maintainer";
 
-    const loadCollaborators = async () => {
+    const loadCollaborators = useCallback(async () => {
         setLoading(true);
         setError("");
         try {
@@ -39,7 +39,7 @@ const Collaborators = ({ repository, userRole }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [loadCollaborators]);
 
     useEffect(() => {
         loadCollaborators();
