@@ -99,6 +99,8 @@ npm run dev
 
 The backend `npm start` command automatically applies pending Prisma migrations before starting the server. The backend runs on port 5001 and Vite serves the frontend at http://localhost:5173/CommitHub/ (the app is built for the `/CommitHub/` base path used on GitHub Pages).
 
+In production, `CORS_ORIGIN` must explicitly list every allowed frontend origin, separated by commas (for example, `https://knockknock10.github.io,https://commit-hub.netlify.app`). Use origins only: omit `/CommitHub/` and other paths. Invalid or missing values prevent startup. Host casing, default ports and a trailing slash are normalized; duplicates are ignored. Wildcards and implicit Netlify preview access are not supported: add a preview's exact origin when needed. HTTP, Socket.IO polling and WebSocket handshakes use the same policy. Development allows any origin only when the setting is empty. Requests without an Origin header remain usable by CLI clients; JWT and repository permissions still apply.
+
 ## Run the tests
 
 The backend integration suite truncates its configured PostgreSQL database between test files. **Never point tests at a database containing data you need to keep.** Create a separate disposable database first:
