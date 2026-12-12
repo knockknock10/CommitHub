@@ -20,7 +20,6 @@ import organizationRoutes from "./routes/organizationRoutes.js";
 import teamRoutes from "./routes/teamRoutes.js";
 import orgRepoRoutes from "./routes/orgRepoRoutes.js";
 import { setupRealtime } from "./realtime/server.js";
-import { isAllowedCorsOrigin } from "./utils/corsPolicy.js";
 
 dotenv.config();
 
@@ -90,21 +89,8 @@ const rateLimiter = (req, res, next) => {
 /* Middleware */
 app.use(express.json({ limit: "4mb" }));
 
-/* CORS - restrict to configured origins in production */
-const configuredCorsOrigins = new Set(
-    (process.env.CORS_ORIGIN || "").split(",").map((origin) => origin.trim()).filter(Boolean)
-);
-const corsOptions = {
-    origin: (origin, callback) => callback(null, isAllowedCorsOrigin(origin, {
-        configuredOrigins: [...configuredCorsOrigins],
-        isProduction: config.isProduction
-    })),
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
-};
-
-app.use(cors(corsOptions));
+/* HTTP and Socket.IO share the policy validated during configuration loading. */
+app.use(cors(config.corsPolicy.corsOptions));
 
 /* Apply rate limiting to auth endpoints */
 app.use("/api/auth", rateLimiter);
@@ -140,10 +126,6 @@ const startServer = async () => {
         process.exit(1);
     }
 
-    if (config.isProduction && !process.env.CORS_ORIGIN) {
-        console.warn("CORS_ORIGIN is not set; browser clients on other origins will be blocked.");
-    }
-
     try {
         if (config.isProduction && process.env.POSTGRES_CUTOVER_ENABLED !== "true") {
             throw new Error(
@@ -155,7 +137,7 @@ const startServer = async () => {
 
         const httpServer = http.createServer(app);
 
-        setupRealtime(httpServer);
+        setupRealtime(httpServer, config.corsPolicy);
 
         httpServer.listen(PORT, () => {
             console.log(

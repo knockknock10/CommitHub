@@ -91,12 +91,11 @@ const canAccessPullRequest = async (userId, prId) => {
     }
 };
 
-export const setupRealtime = (httpServer) => {
+export const setupRealtime = (httpServer, corsPolicy) => {
     io = new Server(httpServer, {
-        cors: {
-            origin: "*",
-            methods: ["GET", "POST"]
-        },
+        cors: corsPolicy.corsOptions,
+        // WebSocket handshakes are not protected by browser CORS enforcement.
+        allowRequest: (request, callback) => callback(null, corsPolicy.isAllowed(request.headers.origin)),
         transports: ["websocket", "polling"],
         pingInterval: 25000,
         pingTimeout: 20000
