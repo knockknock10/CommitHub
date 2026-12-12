@@ -22,8 +22,13 @@ describe("repository role precedence", () => {
         mock.method(Repository, "findById", () => query(repository));
         mock.method(Collaborator, "findOne", () => query(collaborator));
         mock.method(OrganizationMembership, "findOne", () => query(organizationMembership));
-        mock.method(TeamMembership, "find", () => query([{ team: "first" }, { team: "second" }]));
-        mock.method(TeamRepoPermission, "find", () => query(grants.map((role) => ({ role }))));
+        mock.method(TeamMembership, "find", () => query(
+            grants.map((_, index) => ({ team: `team-${index}` }))
+        ));
+        mock.method(TeamRepoPermission, "find", ({ repository, team }) => query(
+            grants.map((role, index) => ({ repository: "repo", team: `team-${index}`, role }))
+                .filter((grant) => grant.repository === repository && team.$in.includes(grant.team))
+        ));
     });
 
     afterEach(() => mock.restoreAll());
