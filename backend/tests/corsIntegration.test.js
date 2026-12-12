@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { readFile } from "node:fs/promises";
 import express from "express";
 import cors from "cors";
 import { createCorsPolicy } from "../utils/corsPolicy.js";
@@ -127,4 +128,11 @@ describe("HTTP and Socket.IO origin enforcement", () => {
         assert.equal(await upgrade(allowedOrigin), 101);
         assert.equal(await upgrade(deniedOrigin), 400);
     });
+});
+
+// Guard the production entry point as well as the transport behavior above.
+it("wires the same configured policy into both production transports", async () => {
+    const source = await readFile(new URL("../server.js", import.meta.url), "utf8");
+    assert.match(source, /app\.use\(cors\(config\.corsPolicy\.corsOptions\)\)/);
+    assert.match(source, /setupRealtime\(httpServer,\s*config\.corsPolicy\)/);
 });
