@@ -8,6 +8,14 @@ The frontend is built with React. The backend uses Node.js, Express and Prisma w
 
 This project models Git-like workflows inside the application. It does not implement the Git wire protocol and isn't intended to replace GitHub or GitLab.
 
+## Where to start
+
+To try the review workflow, create a repository and a branch, change a file, then open a pull request. Require an approval on the target branch and check merge eligibility before and after a second account approves the change.
+
+For the database migration, start with [the implementation and compatibility decisions in PR #266](https://github.com/knockknock10/CommitHub/pull/266). The backend retains existing 24-character IDs so existing references survive the move to PostgreSQL. The [migration runbook](backend/POSTGRESQL_MIGRATION.md) covers the separate data import and production cutover.
+
+[Local setup](#run-it-locally) · [Test database and checks](#run-the-tests) · [Storage and scaling limits](#current-limitations)
+
 ## What it can do
 
 - Create public and private repositories and browse their files.
