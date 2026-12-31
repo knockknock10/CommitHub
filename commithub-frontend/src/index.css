@@ -102,9 +102,23 @@
     --space-3xl: 48px;
 
     /* ---- Motion ------------------------------------------------------- */
-    --duration-fast: 120ms;
-    --duration-base: 200ms;
-    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --motion-dur: 150ms;
+    --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+    --duration-fast: var(--motion-dur);
+    --duration-base: var(--motion-dur);
+    --ease: var(--motion-ease);
+
+    /* ---- Grid and spacing scale (4, 8, 16, 24, 48, 96) ----------------- */
+    --grid-cols: 12;
+    --grid-gap: 24px;
+    --grid-margin: 72px;
+    --grid-max: 1440px;
+    --s-1: 4px;
+    --s-2: 8px;
+    --s-3: 16px;
+    --s-4: 24px;
+    --s-5: 48px;
+    --s-6: 96px;
 
     /* ---- Layout ------------------------------------------------------- */
     --topbar-h: 56px;
@@ -435,4 +449,40 @@ hr {
 .theme-toggle:hover {
     color: var(--text-strong);
     background: var(--surface-hover);
+}
+
+@media (max-width: 720px) {
+    :root {
+        --grid-cols: 4;
+        --grid-margin: 20px;
+    }
+}
+
+/* Development grid overlay (see GridOverlay.jsx) */
+.grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+    column-gap: var(--grid-gap);
+    max-width: var(--grid-max);
+    margin-inline: auto;
+    padding-inline: var(--grid-margin);
+    pointer-events: none;
+}
+
+.grid-overlay-col {
+    background: rgba(36, 71, 240, 0.1);
+    outline: 1px solid rgba(36, 71, 240, 0.35);
+}
+
+.grid-overlay-col:nth-child(n + 5) {
+    display: none;
+}
+
+@media (min-width: 721px) {
+    .grid-overlay-col:nth-child(n + 5) {
+        display: block;
+    }
 }

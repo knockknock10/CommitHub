@@ -89,7 +89,7 @@ export const getUserRepositoryRole = async (userId, repositoryId) => {
             owner: 5, maintainer: 4, developer: 3, reporter: 2, read_only: 1
         };
         return teamRoles.reduce((prev, curr) =>
-            (rolePriority[curr.role] > rolePriority[prev.role]) ? curr.role : prev
+            (rolePriority[curr.role] > rolePriority[prev.role]) ? curr : prev
         ).role;
     }
 
