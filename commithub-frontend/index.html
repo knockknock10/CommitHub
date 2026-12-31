@@ -23,7 +23,14 @@
   </head>
   <body>
     <noscript>Branchline needs JavaScript enabled to run.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app loads, and kept if JavaScript fails. React replaces it. -->
+      <main style="min-height:100vh;box-sizing:border-box;padding:96px 20px;background:#0c1022;color:#f3f5ff;font:17px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif">
+        <h1 style="margin:0;max-width:14em;font-size:clamp(2.5rem,1.5rem + 3.4vw,4.5rem);line-height:1.05;letter-spacing:-0.04em">Where code is reviewed and rules are enforced.</h1>
+        <p style="max-width:48ch;margin:24px 0 0;color:#a9afc9">Repositories, pull requests, inline review and role-based access in one application.</p>
+        <p style="margin:48px 0 0"><a href="%BASE_URL%signup" style="display:inline-block;padding:16px 24px;border-radius:8px;background:#2a4ff3;color:#fff;font-weight:600;text-decoration:none">Create an account</a> <a href="%BASE_URL%login" style="margin-left:24px;color:#a9afc9">Sign in</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

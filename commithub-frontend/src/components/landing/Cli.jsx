@@ -11,8 +11,8 @@ const commands = "init, clone, status, add, commit, log, branch, checkout, diff,
 const Cli = () => {
     return (
         <section className="ch-section" id="cli">
-            <div className="ch-container ch-cli-grid">
-                <div>
+            <div className="ch-grid">
+                <div className="ch-cli-copy">
                     <h2 className="ch-h2">A command line client</h2>
                     <p className="ch-lede">
                         The bundled <code>ch</code> tool stores history locally and syncs it

@@ -38,26 +38,35 @@ const areas = [
 ];
 
 const Features = () => (
-    <section className="ch-section" id="features">
-        <div className="ch-container ch-split">
-            <div className="ch-split-head">
-                <h2 className="ch-h2">What it covers</h2>
-                <p className="ch-lede">
-                    A Git-style workflow modelled in the application. It does not
-                    implement the Git wire protocol.
-                </p>
-            </div>
-            <div className="ch-rows">
-                {areas.map((area) => (
-                    <div key={area.title} className="ch-row">
-                        <h3 className="ch-h3">{area.title}</h3>
-                        <ul>
-                            {area.items.map((item) => (
-                                <li key={item}>{item}</li>
-                            ))}
-                        </ul>
-                    </div>
-                ))}
+    <section className="ch-pin" id="features" data-pin>
+        <div className="ch-pin-sticky">
+            <div className="ch-grid ch-pin-grid">
+                <div className="ch-pin-head">
+                    <h2 className="ch-h2">What it covers</h2>
+                    <p className="ch-lede">
+                        A Git-style workflow modelled in the application. It does not
+                        implement the Git wire protocol.
+                    </p>
+                    <ul className="ch-pin-index" aria-hidden="true">
+                        {areas.map((area, index) => (
+                            <li key={area.title} data-pin-mark data-active={index === 0 ? "true" : undefined}>
+                                {area.title}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+                <div className="ch-pin-stage">
+                    {areas.map((area) => (
+                        <div key={area.title} className="ch-pin-area" data-pin-area>
+                            <h3 className="ch-h3">{area.title}</h3>
+                            <ul>
+                                {area.items.map((item) => (
+                                    <li key={item}>{item}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    ))}
+                </div>
             </div>
         </div>
     </section>
