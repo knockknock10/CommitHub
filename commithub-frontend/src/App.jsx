@@ -5,6 +5,7 @@ import AuthPage from "./pages/AuthPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { useAuth } from "./context/AuthContext";
+import GridOverlay from "./components/ui/GridOverlay";
 
 const Home = lazy(() => import("./pages/Home"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -46,6 +47,7 @@ const App = () => {
                         </div>
                     }
                 >
+                {import.meta.env.DEV && <GridOverlay />}
                 <Routes>
                     <Route path="/" element={<HomeGate />} />
                     <Route path="/login" element={<AuthPage />} />

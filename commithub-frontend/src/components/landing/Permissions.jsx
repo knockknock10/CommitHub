@@ -14,13 +14,15 @@ const rows = [
 
 const Permissions = () => {
     return (
-        <section className="ch-section ch-section-alt" id="permissions">
-            <div className="ch-container">
+        <section className="ch-section" id="permissions">
+            <div className="ch-grid">
+                <div className="ch-intro">
                 <h2 className="ch-h2">Permissions you can reason about</h2>
                 <p className="ch-lede">
                     Every request is checked on the server against one role-to-permission map.
                     Organization and team grants resolve to the highest applicable role.
                 </p>
+                </div>
                 <div className="ch-table-wrap">
                     <table className="ch-table">
                         <caption className="ch-sr-only">Repository permissions by role</caption>
