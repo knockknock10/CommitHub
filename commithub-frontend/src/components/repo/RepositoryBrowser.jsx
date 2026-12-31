@@ -250,6 +250,7 @@ const RepositoryBrowser = ({ repository }) => {
             loadEntries(currentPath, currentBranch);
         } catch (error) {
             setActionError(error.response?.data?.message || "Could not delete the file.");
+            return false;
         }
     };
 

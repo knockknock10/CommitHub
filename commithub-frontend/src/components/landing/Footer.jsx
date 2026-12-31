@@ -6,8 +6,8 @@ const REPO_URL = "https://github.com/knockknock10/CommitHub";
 const Footer = () => {
     return (
         <footer className="ch-footer">
-            <div className="ch-container ch-footer-inner">
-                <div>
+            <div className="ch-grid">
+                <div className="ch-footer-about">
                     <p className="ch-footer-brand"><Logo size={20} /> Branchline</p>
                     <p className="ch-footer-note">
                         A full-stack code collaboration app built with React, Express and PostgreSQL.

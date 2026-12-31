@@ -15,7 +15,7 @@ const Navbar = () => {
 
     return (
         <header className="ch-nav">
-            <div className="ch-nav-inner">
+            <div className="ch-grid ch-nav-inner">
                 <Link to="/" className="ch-nav-brand" onClick={close}>
                     <Logo size={24} />
                     Branchline
@@ -26,18 +26,18 @@ const Navbar = () => {
                     aria-label="Primary"
                 >
                     {NAV_LINKS.map((link) => (
-                        <a key={link.href} href={link.href} className="ch-nav-link" onClick={close}>
+                        <a key={link.href} href={link.href} className="ch-link" onClick={close}>
                             {link.label}
                         </a>
                     ))}
-                    <Link to="/login" className="ch-nav-link ch-nav-link-mobile-only" onClick={close}>
+                    <Link to="/login" className="ch-link ch-nav-link-mobile-only" onClick={close}>
                         Sign in
                     </Link>
                 </nav>
                 <div className="ch-nav-right">
                     <ThemeToggle />
-                    <Link to="/login" className="ch-nav-signin">Sign in</Link>
-                    <Link to="/signup" className="ch-nav-cta">Get started</Link>
+                    <Link to="/login" className="ch-link">Sign in</Link>
+                    <Link to="/signup" className="ch-link">Get started</Link>
                     <button
                         type="button"
                         className="ch-nav-toggle"
