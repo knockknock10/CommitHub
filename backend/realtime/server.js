@@ -1,9 +1,7 @@
 import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import User from "../models/userModel.js";
-import Repository from "../models/repoModel.js";
-import Collaborator from "../models/collaboratorModel.js";
-import PullRequest from "../models/pullRequestModel.js";
+import { canAccessRepository, canAccessPullRequest, normalizeRoomId, emitRepositoryEvent } from "./roomAccess.js";
 import { RT_EVENT } from "./eventTypes.js";
 import { onDomainEvent } from "../utils/domainEvents.js";
 
@@ -15,8 +13,11 @@ const ROOM = {
     pullRequest: (prId) => `pr:${prId}`
 };
 
-const emitToRoom = (room, event, payload) => {
-    if (io) {
+const emitToRoom = (room, event, payload, prId) => {
+    if (!io) return;
+    if (room.startsWith("repo:")) {
+        void emitRepositoryEvent(io, room.slice(5), event, payload, prId);
+    } else {
         io.to(room).emit(event, payload);
     }
 };
@@ -46,51 +47,6 @@ const verifySocketAuth = async (socket) => {
     }
 };
 
-const canAccessRepository = async (userId, repoId) => {
-    try {
-        const repo = await Repository.findById(repoId).select(
-            "owner visibility"
-        );
-
-        if (!repo) {
-            return false;
-        }
-
-        if (repo.owner.toString() === userId.toString()) {
-            return true;
-        }
-
-        if (repo.visibility === "public") {
-            return true;
-        }
-
-        const collaborator = await Collaborator.findOne({
-            repository: repoId,
-            user: userId
-        }).lean();
-
-        return !!collaborator;
-    } catch {
-        return false;
-    }
-};
-
-const canAccessPullRequest = async (userId, prId) => {
-    try {
-        const pr = await PullRequest.findById(prId).select(
-            "repository"
-        );
-
-        if (!pr) {
-            return false;
-        }
-
-        return canAccessRepository(userId, pr.repository);
-    } catch {
-        return false;
-    }
-};
-
 export const setupRealtime = (httpServer) => {
     io = new Server(httpServer, {
         cors: {
@@ -110,6 +66,7 @@ export const setupRealtime = (httpServer) => {
         }
 
         socket.user = user;
+        socket.data.userId = user._id.toString();
         next();
     });
 
@@ -118,47 +75,32 @@ export const setupRealtime = (httpServer) => {
 
         socket.join(ROOM.user(userId));
 
-        socket.on("join:repository", async (repoId) => {
-            if (!repoId) {
-                return;
-            }
+        const pending = new Map();
+        const registerRoom = (kind, roomFor, authorize) => {
+            socket.on(`join:${kind}`, async (rawId) => {
+                const id = normalizeRoomId(rawId);
+                if (!id) return;
+                const room = roomFor(id);
+                const request = Symbol();
+                pending.set(room, request);
+                const allowed = await authorize(userId, id);
+                if (pending.get(room) !== request) return;
+                pending.delete(room);
+                if (allowed && socket.connected) await socket.join(room);
+                else await socket.leave(room);
+            });
+            socket.on(`leave:${kind}`, (rawId) => {
+                const id = normalizeRoomId(rawId);
+                if (!id) return;
+                const room = roomFor(id);
+                pending.delete(room);
+                socket.leave(room);
+            });
+        };
 
-            const allowed = await canAccessRepository(
-                userId,
-                repoId
-            );
+        registerRoom("repository", ROOM.repository, canAccessRepository);
+        registerRoom("pull-request", ROOM.pullRequest, canAccessPullRequest);
 
-            if (allowed) {
-                socket.join(ROOM.repository(repoId));
-            }
-        });
-
-        socket.on("leave:repository", (repoId) => {
-            if (repoId) {
-                socket.leave(ROOM.repository(repoId));
-            }
-        });
-
-        socket.on("join:pull-request", async (prId) => {
-            if (!prId) {
-                return;
-            }
-
-            const allowed = await canAccessPullRequest(
-                userId,
-                prId
-            );
-
-            if (allowed) {
-                socket.join(ROOM.pullRequest(prId));
-            }
-        });
-
-        socket.on("leave:pull-request", (prId) => {
-            if (prId) {
-                socket.leave(ROOM.pullRequest(prId));
-            }
-        });
     });
 
     setupDomainEventListeners();
@@ -474,7 +416,8 @@ const setupDomainEventListeners = () => {
                     activityType: activity.type,
                     actor: activity.actor,
                     createdAt: activity.createdAt || new Date().toISOString()
-                }
+                },
+                activity.pullRequest
             );
         }
     );
